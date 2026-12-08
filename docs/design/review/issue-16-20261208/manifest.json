@@ -1,0 +1,50 @@
+{
+  "baselineSha": "f79271c30a7a5c708f183774275afede8ad765b6",
+  "capturedAt": "2026-12-08T10:28:01+00:00",
+  "fixture": "Playwright intercepted all API calls. The signed-in member, ICS connection and last successful sync were synthetic. No live calendar or household data.",
+  "browser": "Headless Chromium against loopback Vite with desktop and mobile viewport emulation.",
+  "proof": "Each capture asserts that the persisted 10.5 MiB received size and 8 MiB limit, failure timestamp, retained-content advisory and next step are inside the viewport.",
+  "notVerified": "Private owner ICS subscription, physical devices and production.",
+  "screenshots": [
+    {
+      "file": "ics-sync-error-desktop-dark.png",
+      "surface": "integrations-calendar-status",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "4e2d4132e8ae9bddf7e67152a58da7cfeaa80126a64aaac17ab256789db75f02"
+    },
+    {
+      "file": "ics-sync-error-desktop-light.png",
+      "surface": "integrations-calendar-status",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "0a0e61a197eb100ff19aeb6e468ee9d6c62d437f478ce739e9c95e4fa9d1a11e"
+    },
+    {
+      "file": "ics-sync-error-mobile-dark.png",
+      "surface": "integrations-calendar-status",
+      "theme": "dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sha256": "2cd92d430801695b195f508f2993fd86efca66394daef3b55c4eb101adeb3f16"
+    },
+    {
+      "file": "ics-sync-error-mobile-light.png",
+      "surface": "integrations-calendar-status",
+      "theme": "light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sha256": "391f51e78857adc3c82ae69a84e99dfbcc155c09f47b6a25a248df8d2ec5456a"
+    }
+  ]
+}
