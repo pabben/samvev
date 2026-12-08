@@ -14,8 +14,13 @@
 .calendar-provider-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
 .calendar-link-alternative{padding:14px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--card) 88%,transparent)}
 .calendar-link-alternative h3{margin:0 0 5px;font-size:16px}.calendar-link-alternative p{margin-bottom:10px;color:var(--muted);line-height:1.5}
+.calendar-sync-error-copy{display:grid;gap:6px;min-width:0}
 .calendar-ics-schedule{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--card) 86%,transparent)}
 .calendar-ics-schedule .field{margin:0}.calendar-ics-schedule select{width:100%}.calendar-ics-schedule .field-hint{margin:0}
+@media(max-width:480px){
+ .calendar-ics-schedule{grid-template-columns:minmax(0,1fr)}
+ .calendar-ics-schedule select{min-height:44px}
+}
 .monitor-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
 .monitor-card,.monitor-form{border:1px solid var(--glass-border);border-radius:var(--radius);background:var(--glass);box-shadow:var(--shadow)}
 .monitor-card{padding:clamp(14px,2vw,22px)}

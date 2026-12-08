@@ -36,7 +36,6 @@ function AccessibleCalendarConnections({member,people,displays,installationId,ac
  useEffect(()=>{if(completion.current)return;const fragment=new URLSearchParams(location.hash.slice(1));const token=fragment.get('calendar-oauth');if(!token){if(new URLSearchParams(location.search).get('calendar')==='consent_denied'){try{sessionStorage.removeItem(pendingKey)}catch{}}return}completion.current=true;history.replaceState(null,'',`${location.pathname}?tab=integrations`);let pending:{provider:Provider;householdId:string;at:number}|null=null;try{pending=JSON.parse(sessionStorage.getItem(pendingKey)??'null');sessionStorage.removeItem(pendingKey)}catch{}if(!pending||pending.householdId!==member.household_id||!['google','microsoft','home_assistant'].includes(pending.provider)||Date.now()-pending.at>20*60_000){setError(new ApiError('calendarCallbackLost'));return}void run(async()=>{await api(`${base}/oauth/${pending!.provider}/complete`,'POST',{completionToken:token});await load()})},[base]);
  const connect=async(connection:Connection)=>{const result=await api<{authorizationUrl:string}>(`${base}/${connection.id}/oauth/start`,'POST',{});try{sessionStorage.setItem(pendingKey,JSON.stringify({provider:connection.provider,householdId:member.household_id,at:Date.now()}))}catch{throw new ApiError('calendarCallbackLost')}location.assign(result.authorizationUrl)};
  const refreshSources=async(connection:Connection)=>{await api(`${base}/${connection.id}/sources/refresh`,'POST',{expectedRevision:connection.revision},{timeoutMs:45000});await load()};
- const errorText=(code:string)=>t(code in en?code as TranslationKey:'calendarFailedHint');
  const setSyncInterval=async(connection:Connection,syncIntervalMinutes:CalendarSyncInterval)=>{
   try{await api(calendarSchedulePath(base,connection.id),'PATCH',calendarSchedulePayload(connection.revision,syncIntervalMinutes));await load()}
   catch(error){const conflict=calendarScheduleConflict(error);if(conflict){await load();throw conflict}throw error}
@@ -46,7 +45,7 @@ function AccessibleCalendarConnections({member,people,displays,installationId,ac
  <div className="calendar-provider-grid">{(['google','microsoft','ics'] as const).map(provider=><button className={`surface-card calendar-provider${provider==='ics'?' calendar-provider-ics':''}`} key={provider} onClick={()=>setCreate(provider)}>{provider==='ics'?<Icon name="calendar"/>:<CalendarProviderLogo provider={provider}/>}<strong>{t(providerKey(provider))}</strong><span>{t(provider==='ics'?'calendarSubscription':'calendarReadOnly')}</span></button>)}<button className="surface-card calendar-provider calendar-provider-home-assistant" onClick={()=>{setShowAlternative(false);setSpond(true)}}><SpondHomeAssistantLogos/><strong>{t('calendarHaSources')}</strong><span>{t('calendarHaSourcesShort')}</span></button></div>
  {canAdmin&&<CalendarProviderAdmin installationId={installationId} selected={admin} onSelect={selectAdmin} onChanged={load}/>}
  <CalendarErrorNotice error={error}/>{Boolean(error)&&!connections&&<button className="button" onClick={()=>void run(load)}>{t("retry")}</button>}{new URLSearchParams(location.search).get('calendar')==='consent_denied'&&<p className="notice">{t('calendarConsentDenied')}</p>}
- {!connections?<Loading/>:connections.length===0?<p className="surface-card">{t('calendarEmpty')}</p>:<>{mainConnections.length>0&&<div className="integration-grid calendar-connections">{mainConnections.map(connection=><article className="surface-card integration-card" key={connection.id}><div className="card-top"><h3>{connection.name}</h3><span className="status">{t(connection.errorCode==='CALENDAR_PARTIAL_SYNC_FAILED'?'calendarPartialSync':calendarStateKey(connection.state))}</span></div><p className="calendar-connected-provider">{connection.provider==='ics'?<Icon name="calendar"/>:connection.provider==='home_assistant'?<SpondHomeAssistantLogos/>:<CalendarProviderLogo provider={connection.provider}/>}<span>{t(providerKey(connection.provider))}</span></p>{connection.provider!=='ics'&&<p className="field-hint">{t('calendarAccountIdentity')}: {connection.accountLabel??t('calendarAccountNotConnected')}</p>}<p className="field-hint">{t('calendarAccountOwner')}: {connection.ownerAccountId===accountId?t('calendarOwnerYou'):people.find(person=>person.account_id===connection.ownerAccountId)?.display_name??t('calendarOwnerOther')}</p><p className="field-hint">{t(connection.lastSyncSucceededAt?'calendarSyncChecked':'calendarSyncNotChecked')}</p><p className="field-hint">{t('calendarLastSync')}: {connection.lastSyncSucceededAt?formatDate(connection.lastSyncSucceededAt,locale,member.timezone):t('calendarNever')}</p>{connection.provider==='ics'&&<div className="calendar-ics-schedule"><Field label={t('calendarSyncInterval')}><select value={connection.syncIntervalMinutes??15} disabled={busy||!calendarCanSync(connection.state,connection.errorCode)} onChange={event=>void run(()=>setSyncInterval(connection,Number(event.target.value) as 5|15|30))}><option value={5}>{t('calendarInterval5')}</option><option value={15}>{t('calendarInterval15')}</option><option value={30}>{t('calendarInterval30')}</option></select></Field><p className="field-hint">{t('calendarNextSync')}: {connection.nextSyncAt?formatDate(connection.nextSyncAt,locale,member.timezone):t('calendarSchedulePending')}</p></div>}{connection.errorCode!=='CALENDAR_PARTIAL_SYNC_FAILED'&&['error','expired','reauthorization_required'].includes(connection.state)&&connection.lastSyncSucceededAt&&<p className="notice">{t('calendarStaleContent')}</p>}{connection.state==='syncing'&&<p role="status">{t('calendarSyncing')}</p>}{connection.errorCode&&<p className="notice error">{errorText(connection.errorCode)}</p>}{calendarNeedsOperator(connection.errorCode)&&<p className="field-hint">{t('calendarClientRepairHint')}</p>}
+ {!connections?<Loading/>:connections.length===0?<p className="surface-card">{t('calendarEmpty')}</p>:<>{mainConnections.length>0&&<div className="integration-grid calendar-connections">{mainConnections.map(connection=><article className="surface-card integration-card" key={connection.id}><div className="card-top"><h3>{connection.name}</h3><span className="status">{t(connection.errorCode==='CALENDAR_PARTIAL_SYNC_FAILED'?'calendarPartialSync':calendarStateKey(connection.state))}</span></div><p className="calendar-connected-provider">{connection.provider==='ics'?<Icon name="calendar"/>:connection.provider==='home_assistant'?<SpondHomeAssistantLogos/>:<CalendarProviderLogo provider={connection.provider}/>}<span>{t(providerKey(connection.provider))}</span></p>{connection.provider!=='ics'&&<p className="field-hint">{t('calendarAccountIdentity')}: {connection.accountLabel??t('calendarAccountNotConnected')}</p>}<p className="field-hint">{t('calendarAccountOwner')}: {connection.ownerAccountId===accountId?t('calendarOwnerYou'):people.find(person=>person.account_id===connection.ownerAccountId)?.display_name??t('calendarOwnerOther')}</p><CalendarConnectionSyncSummary connection={connection}/><p className="field-hint">{t('calendarLastSync')}: {connection.lastSyncSucceededAt?formatDate(connection.lastSyncSucceededAt,locale,member.timezone):t('calendarNever')}</p>{connection.provider==='ics'&&<div className="calendar-ics-schedule"><Field label={t('calendarSyncInterval')}><select value={connection.syncIntervalMinutes??15} disabled={busy||!calendarCanSync(connection.state,connection.errorCode)} onChange={event=>void run(()=>setSyncInterval(connection,Number(event.target.value) as 5|15|30))}><option value={5}>{t('calendarInterval5')}</option><option value={15}>{t('calendarInterval15')}</option><option value={30}>{t('calendarInterval30')}</option></select></Field><p className="field-hint">{t('calendarNextSync')}: {connection.nextSyncAt?formatDate(connection.nextSyncAt,locale,member.timezone):t('calendarSchedulePending')}</p></div>}<CalendarConnectionSyncStatus connection={connection} zone={member.timezone}/>
  {calendarCanDiscoverSources(connection.provider,connection.state,connection.sources.length)&&<CalendarSourcesEmpty provider={connection.provider} disabled={busy||!readiness?.[connection.provider].configured} onRetry={()=>void run(()=>connection.provider==='home_assistant'?refreshSources(connection):connect(connection))}/> }
  <ul className="calendar-sources">{connection.sources.map(item=><li key={item.id}><div><strong>{item.displayName??item.name}</strong><span>{item.bridgeKind!=='direct'&&<>{t('calendarSpond')} · </>}{t(item.enabled?'calendarActive':'calendarNotActive')}{item.purpose==='waste'&&<> · {t('calendarPurposeWaste')}</>}</span>{item.available===false&&<small className="notice">{t('calendarSourceUnavailable')}</small>}<CalendarSourceHealth source={item} zone={member.timezone}/><small>{t('subjectsTitle')}: {item.appliesTo.household?t('subjectsHousehold'):people.filter(p=>item.appliesTo.personIds.includes(p.id)).map(p=>p.display_name).join(' · ')||'—'}</small></div>{!connection.disconnectedAt&&<button className="button" onClick={()=>setSource({connection,source:item})}>{t(item.enabled?'calendarEditSource':'calendarSetUp')}</button>}</li>)}</ul>
  {!connection.disconnectedAt&&<div className="card-actions">{connection.provider==='home_assistant'&&<><button className="button" disabled={busy||!calendarCanSync(connection.state,connection.errorCode)} onClick={()=>void run(()=>refreshSources(connection))}>{t('calendarRefreshSources')}</button><button className="button" disabled={busy} onClick={()=>setTemperature(connection)}>{t('temperatureChoose')}</button>{member.capabilities.includes('household.manage')&&<button className="button" disabled={busy||!calendarCanSync(connection.state,connection.errorCode)} onClick={()=>setControlConnection(connection)}>{t('homeAssistantControlsTitle')}</button>}</>}{connection.replacementRequired&&<><p className="notice">{t('calendarReplacementHint')}</p><button className="button" disabled={busy||!readiness?.microsoft.configured} onClick={()=>setReplacement(connection)}>{t('calendarReplaceConnection')}</button></>}{connection.provider!=='ics'&&!connection.replacementRequired&&calendarCanReconnect(connection.state,connection.errorCode,connection.replacementRequired)&&<button className="button" disabled={busy||!readiness?.[connection.provider].configured} onClick={()=>void run(()=>connect(connection))}>{t(calendarNeedsOperator(connection.errorCode)?'calendarReconnectAfterSetup':'calendarConnect')}</button>}{(connection.provider==='ics'||connection.sources.some(s=>s.enabled))&&<button className="button" disabled={busy||!calendarCanSync(connection.state,connection.errorCode)} onClick={()=>void run(async()=>{try{await api(`${base}/${connection.id}/sync`,'POST',{expectedRevision:connection.revision},{timeoutMs:45000})}catch(error){await load();const conflict=calendarScheduleConflict(error);if(conflict)throw conflict;throw error}await load()})}>{t('calendarUpdate')}</button>}{connection.provider==='ics'&&canManageCalendarUrls&&<button className="button" disabled={busy} onClick={()=>{setIcsEditorBase(base);setIcsEditor(connection)}}>{t('calendarIcsEdit')}</button>}<button className="text-button danger-text" disabled={busy} onClick={()=>setDisconnect(connection)}>{t('calendarDisconnect')}</button></div>}</article>)}</div>}{disconnectedConnections.length>0&&<details className="calendar-disconnected surface-card"><summary>{t('calendarDisconnectedGroup')} <span className="calendar-disconnected-count">{disconnectedConnections.length}</span></summary><div className="calendar-disconnected-toolbar"><button className="button danger" disabled={busy||!canManageCalendarUrls} onClick={()=>{setError(undefined);setRemoveProgress(0);setRemoveSnapshot(disconnectedConnections.map(c=>({id:c.id,expectedRevision:c.revision,name:c.name,sourceNames:c.sources.map(s=>s.displayName??s.name)})))}}>{t('calendarRemoveAllDisconnected')}</button></div><ul className="calendar-disconnected-list">{disconnectedConnections.map(connection=><li className="calendar-disconnected-row" key={connection.id}><div className="calendar-disconnected-copy"><strong className="calendar-disconnected-name">{connection.name}</strong><div className="calendar-disconnected-detail"><span className="calendar-disconnected-provider">{connection.provider==='ics'?<Icon name="calendar"/>:<CalendarProviderLogo provider={connection.provider}/>}{t(providerKey(connection.provider))}</span><span className="calendar-disconnected-sources">{connection.sources.map(s=>s.displayName??s.name).join(' · ')||t('calendarNoSourcesTitle')}</span></div></div><button type="button" className="button danger calendar-disconnected-remove" disabled={busy||!canManageCalendarUrls} onClick={()=>setRemoveConnection(connection)}>{t('calendarRemoveDisconnected')}</button></li>)}</ul></details>}</>}
@@ -97,19 +96,65 @@ function CalendarIcsSubscriptionEditor({connection,base,onClose,onSaved}:{connec
  return <Dialog title={t('calendarIcsEdit')} onClose={onClose}><div className="form-stack" aria-busy={busy}><p>{t('calendarIcsManagerHint')}</p>{!loaded?<Loading/>:<><div data-review-private="calendar-ics-address"><Field label={t('calendarIcsUrl')}><input type="url" inputMode="url" autoComplete="off" spellCheck={false} value={url} required maxLength={4096} onChange={event=>{setUrl(event.target.value);setCopied(false);setSaved(false)}}/></Field></div><div className="card-actions"><button type="button" className="button" disabled={busy||!url} onClick={copy}>{t(copied?'calendarCopied':'calendarCopyUrl')}</button>{safeOpenUrl&&<span data-review-private="calendar-ics-address"><a className="button" href={safeOpenUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{t('calendarOpenUrl')}</a></span>}<button type="button" className="button primary" disabled={busy||!url} onClick={save}>{t('calendarSaveUrl')}</button></div>{saved&&<p role="status">{t('calendarUrlSaved')}</p>}</>}<CalendarErrorNotice error={error}/><div className="form-actions"><button type="button" className="button" onClick={onClose}>{t('close')}</button></div></div></Dialog>;
 }
 
-export function CalendarErrorNotice({error}:{error:unknown}){
- const {t}=useI18n();if(!error)return null;const code=error instanceof Error?error.message:'INTERNAL_ERROR',details=error instanceof ApiError?error.details??{}:{};
- const key=calendarConnectionErrorKey(code,details);
- const values:Record<string,number>={};for(const name of ['maxOccurrences','maxParseMs','maxHeapMb','httpStatus']){const value=details[name];if(typeof value==='number'&&Number.isSafeInteger(value)&&value>0)values[name]=value;}
- if(key==='calendar_ics_response_too_large'||key==='CALENDAR_ICS_TOO_LARGE'){
-  const message=calendarIcsSizeMessage(details);
-  return <div role="alert" className="notice error"><Icon name="shield"/><span>{t(message.key,message.values)}</span></div>;
+export function CalendarConnectionSyncSummary({connection}:{connection:Pick<Connection,'state'|'errorCode'|'lastSyncSucceededAt'>}){
+ const {t}=useI18n();
+ if(connection.state==='error'){
+   return <p className="field-hint">{t(connection.errorCode==='CALENDAR_ICS_TOO_LARGE'?'calendarLatestSyncFailed':'calendarFailed')}</p>;
  }
- // An incomplete error response must never expose translation placeholders.
- let message=t(key,values);
- if(/\{\w+\}/.test(message))message=t(code in en?code as TranslationKey:'calendarFailedHint');
- if(/\{\w+\}/.test(message))message=t('calendarFailedHint');
- return <div role="alert" className="notice error"><Icon name="shield"/><span>{message}</span></div>;
+ const key=connection.lastSyncSucceededAt?'calendarSyncChecked':'calendarSyncNotChecked';
+ return <p className="field-hint">{t(key)}</p>;
+}
+
+export function CalendarConnectionSyncStatus({connection,zone}:{
+ connection:Pick<Connection,'provider'|'state'|'errorCode'|'lastSyncError'|'lastSyncSucceededAt'> & {sources:Pick<Source,'enabled'>[]};
+ zone:string;
+}){
+ const {t}=useI18n();
+ const {errorCode,state,lastSyncSucceededAt,lastSyncError}=connection;
+ if(connection.provider==='ics'&&errorCode==='CALENDAR_ICS_TOO_LARGE'){
+   const details=lastSyncError?.details??undefined;
+   return <CalendarErrorNotice error={new ApiError(errorCode,413,details)} syncStatus={{
+     failedAt:lastSyncError?.failedAt,
+     showStaleContent:Boolean(lastSyncSucceededAt)&&connection.sources.some(source=>source.enabled),
+     showDownloadAction:details?.reason!=='calendar_ics_occurrence_limit',
+     zone,
+   }}/>;
+ }
+ return <>
+   {errorCode!=='CALENDAR_PARTIAL_SYNC_FAILED'&&['error','expired','reauthorization_required'].includes(state)&&lastSyncSucceededAt&&<p className="notice">{t('calendarStaleContent')}</p>}
+   {state==='syncing'&&<p role="status">{t('calendarSyncing')}</p>}
+   {errorCode&&<p className="notice error">{t(errorCode in en?errorCode as TranslationKey:'calendarFailedHint')}</p>}
+   {calendarNeedsOperator(errorCode)&&<p className="field-hint">{t('calendarClientRepairHint')}</p>}
+ </>;
+}
+
+type SyncErrorStatus={failedAt?:string;showStaleContent:boolean;showDownloadAction:boolean;zone:string};
+export function CalendarErrorNotice({error,syncStatus}:{error:unknown;syncStatus?:SyncErrorStatus}){
+ const {t,locale}=useI18n();if(!error)return null;const code=error instanceof Error?error.message:'INTERNAL_ERROR',details=error instanceof ApiError?error.details??{}:{};
+ const key=calendarConnectionErrorKey(code,details);
+ let message:string;
+ if(key==='calendar_ics_response_too_large'||key==='CALENDAR_ICS_TOO_LARGE'){
+   const size=calendarIcsSizeMessage(details);
+   message=t(size.key,size.values);
+ }else{
+   const values:Record<string,number>={};
+   for(const name of ['maxOccurrences','maxParseMs','maxHeapMb','httpStatus']){
+     const value=details[name];
+     if(typeof value==='number'&&Number.isSafeInteger(value)&&value>0)values[name]=value;
+   }
+   // An incomplete error response must never expose translation placeholders.
+   message=t(key,values);
+   if(/\{\w+\}/.test(message))message=t(code in en?code as TranslationKey:'calendarFailedHint');
+   if(/\{\w+\}/.test(message))message=t('calendarFailedHint');
+ }
+ return <div role={syncStatus?'status':'alert'} className="notice error"><Icon name="shield"/>{syncStatus?
+   <div className="calendar-sync-error-copy">
+     {syncStatus.failedAt&&<p><strong>{t('calendarSyncFailedAt')}</strong>{' '}<time dateTime={syncStatus.failedAt}>{formatDate(syncStatus.failedAt,locale,syncStatus.zone)}</time></p>}
+     <p>{message}</p>
+     {syncStatus.showStaleContent&&<p>{t('calendarStaleContent')}</p>}
+     {syncStatus.showDownloadAction&&<p>{t('calendarIcsDownloadNextStep')}</p>}
+   </div>
+   :<span>{message}</span>}</div>;
 }
 
 export function CalendarSourcesEmpty({provider,disabled,onRetry}:{provider:Provider;disabled:boolean;onRetry:()=>void}){
