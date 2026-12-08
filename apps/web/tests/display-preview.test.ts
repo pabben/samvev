@@ -87,6 +87,7 @@ test("family plus People preview has one hub clock/heading and disables action a
   const html = previewMarkup(base);
   assert.equal((html.match(/class="hub-hero-clock"/g) ?? []).length, 1);
   assert.equal((html.match(/<h1/g) ?? []).length, 1);
+  assert.match(html, /<h1>[^<]+<\/h1><\/div><div class="hub-hero-clock">/, "the greeting has no trailing paragraph before the clock");
   assert.equal((html.match(/data-testid="family-hub"/g) ?? []).length, 1);
   assert.equal((html.match(/data-testid="home-activity-week"/g) ?? []).length, 0);
   assert.equal((html.match(/class="hub-agenda hub-day hub-panel hub-today"/g) ?? []).length, 1);

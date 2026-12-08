@@ -1,0 +1,106 @@
+{
+  "baselineSha": "847de5532d790b2afbab92134ff820932558b3dd",
+  "capturedAt": "2026-12-08T19:44:07+00:00",
+  "clock": "2026-12-08T19:40:52.405Z",
+  "fixture": "Real loopback API, locally seeded synthetic demo and separate display credentials paired through the normal API. All content is fictional. The clock in the browser and read projection is held at the same instant for the two captures.",
+  "browser": "Linux headless Chromium at device scale 1. Physical displays are not exercised.",
+  "mobileNote": "The subtitle was already hidden on the mobile Home viewport before removal.",
+  "screenshots": [
+    {
+      "file": "before-home-desktop-light.png",
+      "phase": "before",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "heroHeightPx": 129.34,
+      "alignment": "flex-end",
+      "sha256": "9c3929a5aef1153aa141320b77893cfa4363011621912a4cc57b553a7966d320"
+    },
+    {
+      "file": "before-home-mobile-dark.png",
+      "phase": "before",
+      "theme": "dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "heroHeightPx": 73.75,
+      "alignment": "center",
+      "sha256": "c526614bd50b9a9e5d8f0d38dc08bfde53595e101f0d01c05009de9065a8eba9"
+    },
+    {
+      "file": "before-display-landscape-dark.png",
+      "phase": "before",
+      "theme": "dark",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "heroHeightPx": 136.55,
+      "alignment": "flex-end",
+      "sha256": "867b60bcb395d51587b60cc48847b98868e35c3e09328a02adb9f989eb35a4f7"
+    },
+    {
+      "file": "before-display-portrait-light.png",
+      "phase": "before",
+      "theme": "light",
+      "viewport": {
+        "width": 800,
+        "height": 1280
+      },
+      "heroHeightPx": 99.19,
+      "alignment": "flex-end",
+      "sha256": "752dd1ea2f7354a10e96fadff237f1acaf54cf39078c7058b113c236b99e4561"
+    },
+    {
+      "file": "after-home-desktop-light.png",
+      "phase": "after",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "heroHeightPx": 104.34,
+      "alignment": "center",
+      "sha256": "3eb141bb2dbc14ad9cf5e2c91c047877f513ceb979b4b64014fbb30cdb42093e"
+    },
+    {
+      "file": "after-home-mobile-dark.png",
+      "phase": "after",
+      "theme": "dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "heroHeightPx": 73.75,
+      "alignment": "center",
+      "sha256": "c526614bd50b9a9e5d8f0d38dc08bfde53595e101f0d01c05009de9065a8eba9"
+    },
+    {
+      "file": "after-display-landscape-dark.png",
+      "phase": "after",
+      "theme": "dark",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "heroHeightPx": 136.55,
+      "alignment": "center",
+      "sha256": "e5bc99bfa4b4a73241bac9286a160f6146fe51a0aa9f4a965af2322a456d302a"
+    },
+    {
+      "file": "after-display-portrait-light.png",
+      "phase": "after",
+      "theme": "light",
+      "viewport": {
+        "width": 800,
+        "height": 1280
+      },
+      "heroHeightPx": 99.19,
+      "alignment": "center",
+      "sha256": "0369fa457f0b58c0d8ac2e93a667957f5ec1b1477f98363df925f62bbac497d4"
+    }
+  ]
+}

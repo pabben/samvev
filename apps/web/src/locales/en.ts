@@ -844,7 +844,6 @@ export const en = {
   hubAllowedContent: "Only information explicitly shared with this display",
   hubEyebrow: "YOUR FAMILY, TOGETHER",
   hubGreeting: "A little more together.",
-  hubSubtitle: "A calm overview of everything that matters today.",
   hubToday: "Today",
   hubTomorrow: "Tomorrow",
   hubImportant: "Worth remembering",
