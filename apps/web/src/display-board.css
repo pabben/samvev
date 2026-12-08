@@ -1125,7 +1125,14 @@ body:has(.family-hub.hub-member.hub-board.hub-dark) {
 #root .family-hub.hub-board.hub-board-portrait .hub-day .hub-empty { font-size: clamp(15px, 2.2cqw, 24px); }
 /* Issue #29: idle "Ingenting planlagt" chips keep their own width in every theme (light + combined rules collapsed them to 0 and they overlapped). */
 #root .family-hub.hub-board .hub-person-section .hub-person-grid > .hub-person.hub-person-idle { flex: 0 0 auto !important; width: auto !important; min-width: max-content !important; max-width: 100%; grid-column: auto !important; }
-#root .family-hub.hub-board .hub-person-section .hub-person-grid > .hub-person.hub-person-idle .avatar { width: clamp(30px, 2.4cqw, 44px) !important; height: clamp(30px, 2.4cqw, 44px) !important; flex: none; }
+#root .family-hub.hub-board .hub-person-section .hub-person-grid > .hub-person.hub-person-idle .avatar {
+  --idle-avatar-size: clamp(30px, 2.4cqw, 44px);
+  width: var(--idle-avatar-size) !important;
+  height: var(--idle-avatar-size) !important;
+  font-size: calc(var(--idle-avatar-size) / 2);
+  line-height: 1;
+  flex: none;
+}
 #root .family-hub.hub-board .hub-person-section .hub-person-grid > .hub-person.hub-person-idle { container-type: normal; }
 /* Round 22 critics: show long titles in full where the portrait board has room, keep the family grid even, idle chips on the label row. */
 @container (min-width: 1000px) {
