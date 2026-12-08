@@ -231,7 +231,7 @@ test('monitor discovery requires fresh scope, paginates names safely, and keeps 
   assert.equal(oldConsent.statusCode,403,oldConsent.body);assert.match(String(oldConsent.headers['www-authenticate']),/insufficient_scope/);
   const token=await authorize('mcp:monitors:read mcp:monitors:discover',discoveryClient);
   await pool.query(`DELETE FROM monitor_tasks WHERE household_id=$1`,[householdId]);
-  const names=['Alpha plan uke 7','Alpha plan uke 7','Alpha plan uke 8',"O'Brian skoleplan Ålesund",'Lekser https://school.invalid/?token=synthetic-secret','Back\\slash 50%_x','Task "token":"synthetic-token-value"','Task api_key=synthetic-api-key','Task %2Fsecret%3Dsynthetic-value','Task eyJabcdefghijk.abcdefghijk.abcdefghijk','Source:school.invalid/private/path','Link=school.invalid/private/path','api.key=synthetic-key','auth=synthetic-value','sig=synthetic-value','code=synthetic-value'];
+  const names=['Alpha plan uke 7','Alpha plan uke 7','Alpha plan uke 8',"O'Brian skoleplan Ålesund",'Lekser https://school.invalid/?token=synthetic-secret','Back\\slash 50%_x','Task "token":"synthetic-token-value"','Task api-key synthetic-api-key','Task %2Fsecret%3Dsynthetic-value','Task eyJabcdefghijk.abcdefghijk.abcdefghijk','Source:school.invalid/private/path','Link=school.invalid/private/path','api.key=synthetic-key','auth=synthetic-value','sig=synthetic-value','code=synthetic-value'];
   for(const name of names) await insertTask(householdId,membershipId,name);
   for(let index=0;index<51;index++) await insertTask(householdId,membershipId,`Synthetic page ${String(index).padStart(2,'0')}`);
   const before=(await pool.query<{count:number}>('SELECT count(*)::int count FROM monitor_tasks WHERE household_id=$1',[householdId])).rows[0]!.count;
