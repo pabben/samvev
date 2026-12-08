@@ -208,6 +208,7 @@ export const en = {
   calendarPurposeCalendar: "Activities",
   calendarPurposeWaste: "Waste collection",
   calendarWasteHint: "Collections appear on their actual day and in Next collection. This calendar applies to the household. Choose readers separately.",
+  calendarSubjectsLabel: "Applies to",
   calendarSubjectsSeparate: "Choose the household or one or more people. This does not grant reading or display access.",
   calendarSourceUnavailable: "Source unavailable. Existing choices and the last valid content are retained. Refresh the calendar list when the source returns.",
   calendarEntityIdentityWarning: "This source has no stable registry identity. Renaming it in Home Assistant may require selecting it again.",

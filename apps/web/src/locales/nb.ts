@@ -209,6 +209,7 @@ export const nb: Record<TranslationKey, string> = {
   calendarPurposeCalendar: "Aktiviteter",
   calendarPurposeWaste: "Søppeltømming",
   calendarWasteHint: "Tømminger vises på riktig dag og i Neste tømming. Denne kalenderen gjelder husstanden. Velg lesere separat.",
+  calendarSubjectsLabel: "Gjelder",
   calendarSubjectsSeparate: "Velg husstanden eller én eller flere personer. Dette gir ikke lesetilgang eller tilgang på skjermer.",
   calendarSourceUnavailable: "Kilden er utilgjengelig. Eksisterende valg og siste gyldige innhold beholdes. Oppdater kalenderlisten når kilden er tilbake.",
   calendarEntityIdentityWarning: "Denne kilden har ingen stabil registeridentitet. Navneendring i Home Assistant kan kreve at den velges på nytt.",

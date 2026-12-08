@@ -104,6 +104,8 @@ try {
       const next = card.getByText(locale === "nb" ? "Neste planlagte oppdatering:" : "Next planned update:", { exact: false });
       const sync = card.getByRole("button", { name: locale === "nb" ? "Synkroniser aktiviteter nå" : "Sync activities now" });
       await expect(interval).toHaveValue("15");
+      const appliesTo = locale === "nb" ? "Gjelder: Husstanden" : "Applies to: The household";
+      await expect(card.getByText(appliesTo, { exact: true })).toBeVisible();
       await expect(hint).toContainText(locale === "nb" ? "Google kan bruke flere timer" : "Google can take hours");
       await expect(ha).toContainText(locale === "nb" ? "Home Assistants egen hentefrekvens" : "own refresh interval");
       await expect(ha.locator(".calendar-ics-schedule")).toHaveCount(0);
