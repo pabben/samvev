@@ -24,6 +24,9 @@ const local = (title:string,start:string,end:string|null):CalendarEvent => ({
   uid:`local:${title}:${start}`,instanceId:'single',identityKind:'local_snapshot',title,start,end,allDay:false,cancelled:false
 });
 
+// Keep the fixed October and November events inside the rolling sync window.
+const calendarFixtureNow=Date.parse('2026-11-01T12:00:00Z');
+
 class Round12Transport implements CalendarTransport {
   microsoftSubject = 'subject-a';
   eventMode:'current'|'cached-unavailable'|'unknown'|'empty'|'partial' = 'current';
@@ -135,9 +138,10 @@ test('F2 rejects a different Microsoft subject on ordinary reconnect and allows 
   assert.equal((await pool.query<{disconnected_at:Date|null}>('SELECT disconnected_at FROM calendar_connections WHERE id=$1',[original.id])).rows[0]!.disconnected_at instanceof Date,true);void enabled;
 });
 
-test('generic HA snapshots preserve prior content on cached/unhealthy responses and reconcile only complete snapshots',async()=>{
+test('generic HA snapshots preserve prior content on cached/unhealthy responses and reconcile only complete snapshots',async(t)=>{
   await configure('home_assistant',0);const connection=await connect('home_assistant','Synthetic HA');const general=connection.sources.find(source=>source.externalId==='registry-general-a')!;const waste=connection.sources.find(source=>source.externalId==='registry-waste')!;
   let current=(await enable(connection,general,{household:true,personIds:[]})).connection;current=(await enable(current,waste,{household:true,personIds:[]})).connection;
+  t.mock.timers.enable({apis:['Date'],now:calendarFixtureNow});
   await api('POST',`/api/v1/households/${householdId}/calendar-connections/${connection.id}/sync`,{expectedRevision:current.revision});
   const initial=(await pool.query<{count:number}>(`SELECT count(*)::int count FROM calendar_occurrences occurrence JOIN calendar_sources source ON source.id=occurrence.source_id WHERE source.external_id='registry-general-a' AND occurrence.status='active'`)).rows[0]!.count;assert.equal(initial,2,'legitimate UID-less duplicates survive');
   transport.eventMode='cached-unavailable';const failed=await app.inject({method:'POST',url:`/api/v1/households/${householdId}/calendar-connections/${connection.id}/sync`,headers:headers(owner),payload:{expectedRevision:current.revision}});assert.equal(failed.statusCode,200,'a per-source health failure is reported as a partial sync, not a destructive global failure');assert.equal((await pool.query<{count:number}>(`SELECT count(*)::int count FROM calendar_occurrences occurrence JOIN calendar_sources source ON source.id=occurrence.source_id WHERE source.external_id='registry-general-a' AND occurrence.status='active'`)).rows[0]!.count,initial,'unhealthy cached 200-equivalent never withdraws retained occurrences');
@@ -185,7 +189,7 @@ test('a disconnected HA connection cannot release held temperature discovery ide
   await pool.query(`UPDATE calendar_connections SET disconnected_at=clock_timestamp(),sync_generation=sync_generation+1 WHERE id=$1`,[ha.id]);release();const superseded=await discovery;assert.equal(superseded.statusCode,409,superseded.body);assert.equal(superseded.body.includes('sensor.synthetic_a'),false,'a disconnected connection cannot release discovered entity identifiers');
 });
 
-test('ICS preview and stored sync windows agree; disconnected calendar removal erases all imported history',async()=>{
+test('ICS preview and stored sync windows agree; disconnected calendar removal erases all imported history',async(t)=>{
   owner=await login();
   transport.icsText='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:synthetic-removal-event\r\nDTSTART:20261105T090000Z\r\nDTEND:20261105T100000Z\r\nSUMMARY:Synthetic removable event\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
   const created=await api('POST',`/api/v1/households/${householdId}/calendar-connections`,{provider:'ics',name:'Synthetic removable ICS',icsUrl:'https://calendar.example/synthetic-removal.ics'});let connection=created.connection as Connection;let source=connection.sources[0]!;
@@ -195,6 +199,7 @@ test('ICS preview and stored sync windows agree; disconnected calendar removal e
   const unrelatedImportsBefore=(await pool.query<{count:number}>('SELECT count(*)::int count FROM integration_items WHERE household_id=$1 AND connection_id<>$2',[householdId,backingIntegration])).rows[0]!.count;
   assert.deepEqual(source.syncWindowDays,{past:28,future:364},'new sources default to the requested four/twelve month window');
   const activeDelete=await app.inject({method:'DELETE',url:`/api/v1/households/${householdId}/calendar-connections/${connection.id}`,headers:headers(owner),payload:{expectedRevision:connection.revision}});assert.equal(activeDelete.statusCode,409,activeDelete.body);assert.equal(activeDelete.json().error.details.reason,'calendar_connection_must_be_disconnected');assert.equal((await pool.query('SELECT id FROM calendar_connections WHERE id=$1',[connection.id])).rowCount,1);
+  t.mock.timers.enable({apis:['Date'],now:calendarFixtureNow});
   const preview=await api('POST',`/api/v1/households/${householdId}/calendar-connections/${connection.id}/sources/${source.id}/preview`,{expectedSourceRevision:source.revision,syncWindowDays:{past:28,future:364}});
   assert.equal(Date.parse(preview.window.to)-Date.parse(preview.window.from),392*24*60*60*1000);assert.deepEqual(preview.syncWindowDays,{past:28,future:364});
   const enabled=await api('PATCH',`/api/v1/households/${householdId}/calendar-connections/${connection.id}/sources/${source.id}`,{expectedRevision:source.revision,enabled:true,syncWindowDays:{past:28,future:364},appliesTo:{household:true,personIds:[]},visibility:{household:true,personIds:[],displayIds:[]}});connection=enabled.connection;source=connection.sources[0]!;
@@ -239,12 +244,13 @@ test('batch calendar removal is idempotent, transactional against reactivation, 
   const cross=await app.inject({method:'DELETE',url:`/api/v1/households/${householdId}/calendar-connections/${foreign}`,headers:headers(manager),payload:{expectedRevision:1}});assert.equal(cross.statusCode,404,cross.body);assert.equal((await pool.query('SELECT id FROM calendar_connections WHERE id=$1',[foreign])).rowCount,1,'foreign household data is untouched');
 });
 
-test('complete UID-less HA snapshots retain duplicate local identities across reorder and withdraw only removed entries',async()=>{
+test('complete UID-less HA snapshots retain duplicate local identities across reorder and withdraw only removed entries',async(t)=>{
   owner=await login();transport.eventMode='current';transport.uidless=[
     {...local('Synthetic duplicate','2026-10-24T08:00:00Z','2026-10-24T09:00:00Z'),uid:'local:duplicate:one'},
     {...local('Synthetic duplicate','2026-10-24T08:00:00Z','2026-10-24T09:00:00Z'),uid:'local:duplicate:two'}
   ];
   const connection=await connect('home_assistant','Synthetic HA UID-less');const source=connection.sources.find((item)=>item.externalId==='registry-general-a')!;let current=(await enable(connection,source,{household:true,personIds:[]})).connection;
+  t.mock.timers.enable({apis:['Date'],now:calendarFixtureNow});
   await api('POST',`/api/v1/households/${householdId}/calendar-connections/${connection.id}/sync`,{expectedRevision:current.revision});const activeIds=()=>pool.query<{id:string}>(`SELECT occurrence.id FROM calendar_occurrences occurrence JOIN calendar_sources source ON source.id=occurrence.source_id WHERE source.connection_id=$1 AND source.external_id='registry-general-a' AND occurrence.status='active' ORDER BY occurrence.id`,[connection.id]);const first=(await activeIds()).rows.map((row)=>row.id);assert.equal(first.length,2);
   transport.uidless=[...transport.uidless].reverse();await api('POST',`/api/v1/households/${householdId}/calendar-connections/${connection.id}/sync`,{expectedRevision:current.revision});assert.deepEqual((await activeIds()).rows.map((row)=>row.id),first,'reordering indistinguishable UID-less snapshots does not create or withdraw duplicates');
   transport.uidless=[transport.uidless[0]!];await api('POST',`/api/v1/households/${householdId}/calendar-connections/${connection.id}/sync`,{expectedRevision:current.revision});assert.equal((await activeIds()).rows.length,1,'a complete snapshot may withdraw the single removed local duplicate');
