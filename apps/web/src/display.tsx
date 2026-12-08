@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { FamilyHub } from "./family-hub";
 import { HouseholdActivityWeek, SchoolActivityCard } from "./home-activities";
 import { HouseholdBoardCards } from "./household-boards";
-import { dateOffset, displayHouseholdBoardAdapter } from "./household-board-adapters";
+import { dateOffset, displayHouseholdBoardAdapter, type HouseholdBoardAdapter } from "./household-board-adapters";
 import { calendarActivityEnded, mergeTimelineEntries, timelineActivityVisible, timelineDayHistoryVisible } from "./home-activity-presentation";
 import type { HouseholdTimelineActivity, HubPerson } from "./home-types";
 import { DisplayMediaPlayback } from "./media-library";
@@ -12,7 +12,7 @@ import { secureUuid } from "./secure-uuid";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { api, ApiError } from "./api";
 import type { Card, Projection } from "./types";
-import { calendarEmptyMessage, calendarReadinessMessage, displayChromePlan, displayFamilyCardPlan, displayFamilyContentVisible, displayReadinessCard, displaySecondaryCalendarItems, familyLayoutBirthdayEntries, visibleDisplayBirthdays, type CalendarReadiness } from "./display-admin-presentation";
+import { calendarEmptyMessage, calendarReadinessMessage, displayChromePlan, displayFamilyCardPlan, displayFamilyContentVisible, displayReadinessCard, displaySecondaryCalendarItems, displaySecondaryCardVisible, familyLayoutBirthdayEntries, visibleDisplayBirthdays, type CalendarReadiness } from "./display-admin-presentation";
 import {
   Avatar,
   Brand,
@@ -123,6 +123,14 @@ function DisplayWallBackgroundLayer({ displayId, generation, theme, privacyMode 
     return () => { active = false; latestRequest++; window.clearInterval(timer); };
   }, [adapter, generation]);
   return <DisplayWallBackground media={media} theme={theme} privacyMode={privacyMode}/>;
+}
+
+// The day cards already show the dinner. Mount the optional editor only after
+// the user opens it, keeping the resting board free of duplicate meal titles.
+export function DisplayFamilyDinnerEditor({adapter,localDate}:{adapter:HouseholdBoardAdapter;localDate:string}) {
+  const {t}=useI18n();
+  const [open,setOpen]=useState(false);
+  return <details className="display-dinner-editor" onToggle={event=>setOpen(event.currentTarget.open)}><summary>{t('boardDinners')}</summary>{open&&<HouseholdBoardCards adapter={adapter} localDate={localDate} visibleCards={['dinners']} display/>}</details>;
 }
 
 function DisplayRuntime({
@@ -613,15 +621,16 @@ function DisplayRuntime({
                 ))}
           </div>
         ) : !showFamily&&!projection?.setup?.cards.length ? <Empty title={t("displayEmpty")} body={t("displayEmptyBody")}/> : null}
+        {/* Keep the default family board complete; explicitly selected extra
+            boards/actions remain reachable below it with their existing grants. */}
         {projection&&selectedCards.map(card=>{
+          if(card==='dinners'&&showFamily)return !projection.display.privacyMode&&displayBoardAdapter&&projection.householdBoards?.readable?.dinners===true&&projection.householdBoards?.writable?.dinners===true?<div className="display-ordered-card" key={card} style={{order:selectedCards.indexOf(card)+5}}><DisplayFamilyDinnerEditor key={displayBoardAdapter.scopeKey} adapter={displayBoardAdapter} localDate={displayLocalDate}/></div>:null;
+          if(!displaySecondaryCardVisible(card,showFamily,familyHasContent))return null;
           const order=selectedCards.indexOf(card)+(showFamily?5:3);
           if(projection.display.privacyMode&&["external_items","photos","home_assistant","today","tomorrow","week","next","people","worth_remembering","groceries","dinners"].includes(card))return null;
           if(card==="new_message")return !projection.display.privacyMode?(projection.actionAvailability?.newMessage?<div className="display-ordered-card" key={card} style={{order}}><DisplayMessageComposer key={`${sourceEpoch}:${projection.display.id}`} recipientGeneration={JSON.stringify([sourceEpoch,projection.display.id,projection.setup?.id,projection.display.privacyMode,projection.generatedAt])} online={online} now={displayNow}/></div>:<section className="hub-panel display-selected-card display-ordered-card" key={card} style={{order}} role="status"><h2>{t("newMessage")}</h2><p className="field-hint">{t("displayActionUnavailable")}</p></section>):null;
           if(card==="groceries"||card==="dinners"){
             const readable=projection.householdBoards?.readable?.[card]===true;
-            if(card==="dinners"&&showFamily){
-              return readable&&displayBoardAdapter&&projection.householdBoards?.writable?.dinners===true?<details className="display-ordered-card display-dinner-editor" key={card} style={{order}}><summary>{t("boardDinners")}</summary><HouseholdBoardCards adapter={displayBoardAdapter} localDate={displayLocalDate} visibleCards={[card]} display/></details>:null;
-            }
             if(!readable&&card==="dinners"&&selectedCards.includes("groceries"))return null;
             return readable&&displayBoardAdapter?<div className="display-ordered-card" key={card} style={{order}}><HouseholdBoardCards adapter={displayBoardAdapter} localDate={displayLocalDate} visibleCards={[card]} display/></div>:<section className="hub-panel display-selected-card display-ordered-card" key={card} style={{order}} role="status"><h2>{t(card==="groceries"?"boardGroceries":"boardDinners")}</h2><p className="field-hint">{t("displayBoardNotShared")}</p></section>;
           }
@@ -807,7 +816,7 @@ export function DisplayDayCalendarEvent({activity,people,zone,now}:{activity:Ext
  const allDay=Boolean(activity.metadata.calendar&&activity.metadata.allDay);
  const targetNames=people.filter(person=>activity.personIds.includes(person.id)).map(person=>person.displayName).join(" · ")||(activity.metadata.calendar?.subjectHousehold?t("hubFamily"):"");
  return <article className="display-preview-item"><strong>{activity.title}</strong>
-  {activity.startsAt&&<p><time dateTime={activity.startsAt}>{allDay&&<>{t("hubAllDay")} · </>}{formatCalendarEventRange(activity.startsAt,activity.endsAt,locale,zone,allDay)}</time></p>}
+  {activity.startsAt&&<p><time dateTime={activity.startsAt}>{allDay&&<span className="sr-only">{t("hubAllDay")} </span>}{formatCalendarEventRange(activity.startsAt,activity.endsAt,locale,zone,allDay)}</time></p>}
   {targetNames&&<p className="field-hint">{targetNames}</p>}
   {calendarActivityEnded(activity.startsAt,activity.endsAt,allDay,now,zone)&&<small className="hub-ended-label">{t("hubEnded")}</small>}
   {typeof activity.body==="string"&&<p>{activity.body}</p>}
@@ -828,7 +837,7 @@ export function DisplayNextActivitySnapshot({activity,zone,people,now,loading=fa
  const currentActivity=activity&&displayActivityVisible(activity,now,zone,true)&&timelineActivityVisible(activity,now,zone,true)?activity:null;
  const activityPeople=currentActivity?.personIds?.map(id=>people.find(person=>person.id===id)).filter((person):person is HubPerson=>Boolean(person))??[];
  const targetNames=activityPeople.map(person=>person.displayName).join(" · ")||(currentActivity?.type==="calendar"&&currentActivity.metadata.calendar?.subjectHousehold?t("hubFamily"):"");
- return <section className="hub-panel display-selected-card" aria-label={t("next")} aria-busy={loading}><h2>{t("next")}</h2>{currentActivity?.type==="school"?<SchoolActivityCard activity={currentActivity} people={people} compact zone={zone}/>:currentActivity?.type==="calendar"?<article><strong>{currentActivity.title}</strong>{targetNames&&<p>{targetNames}</p>}{currentActivity.startsAt&&<p>{currentActivity.metadata.allDay&&<>{t("hubAllDay")} · </>}{formatCalendarEventRange(currentActivity.startsAt,currentActivity.endsAt,locale,zone,Boolean(currentActivity.metadata.calendar&&currentActivity.metadata.allDay))}</p>}</article>:null}{Boolean(error||expired)&&<><ErrorNotice error={error}/>{expired&&<p className="field-hint" role="status">{t("cacheCleared")}</p>}{onRetry&&<button type="button" className="text-button" onClick={onRetry}>{t("retry")}</button>}</>}{!currentActivity&&!error&&!expired&&<p className="field-hint">{loading?t("loading"):t("displayNextEmpty")}</p>}</section>;
+ return <section className="hub-panel display-selected-card" aria-label={t("next")} aria-busy={loading}><h2>{t("next")}</h2>{currentActivity?.type==="school"?<SchoolActivityCard activity={currentActivity} people={people} compact zone={zone}/>:currentActivity?.type==="calendar"?<article><strong>{currentActivity.title}</strong>{targetNames&&<p>{targetNames}</p>}{currentActivity.startsAt&&<p>{currentActivity.metadata.allDay&&<span className="sr-only">{t("hubAllDay")} </span>}{formatCalendarEventRange(currentActivity.startsAt,currentActivity.endsAt,locale,zone,Boolean(currentActivity.metadata.calendar&&currentActivity.metadata.allDay))}</p>}</article>:null}{Boolean(error||expired)&&<><ErrorNotice error={error}/>{expired&&<p className="field-hint" role="status">{t("cacheCleared")}</p>}{onRetry&&<button type="button" className="text-button" onClick={onRetry}>{t("retry")}</button>}</>}{!currentActivity&&!error&&!expired&&<p className="field-hint">{loading?t("loading"):t("displayNextEmpty")}</p>}</section>;
 }
 
 export function DisplayCard({

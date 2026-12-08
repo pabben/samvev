@@ -847,6 +847,8 @@ body:has(.family-hub.hub-member.hub-board.hub-dark) {
 #root .family-hub.hub-board.hub-light .hub-person-section .hub-person.hub-person-idle .hub-person-identity { background: rgb(20 40 60 / 0.06); }
 #root .family-hub.hub-board .hub-person-section .hub-person.hub-person-idle .avatar { width: clamp(30px, 2.4cqw, 44px); height: clamp(30px, 2.4cqw, 44px); }
 #root .family-hub.hub-board .hub-person-section .hub-person.hub-person-idle .hub-person-name { padding-right: 0; min-height: 0; }
+#root .family-hub.hub-board .hub-person-section .hub-person.hub-person-idle .hub-person-name { flex: 0 0 auto; width: auto; min-width: max-content; }
+#root .family-hub.hub-board .hub-person-section .hub-person.hub-person-idle .hub-person-name > strong { width: auto; }
 #root .family-hub.hub-board .hub-person-section .hub-person.hub-person-idle .hub-person-name > strong { font-size: clamp(14px, 1.1cqw, 20px); }
 #root .family-hub.hub-board .hub-person-section .hub-person.hub-person-idle .hub-person-name > strong svg { display: none; }
 #root .family-hub.hub-board .hub-person-idle-label {
@@ -991,3 +993,193 @@ body:has(.family-hub.hub-member.hub-board.hub-dark) {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Portrait shared displays (e.g. a fridge panel): the same board, stacked.
+   Today and tomorrow share the first row; family, note and photo follow at full width. */
+#root .family-hub.hub-board.hub-board-portrait > .hub-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr) auto auto var(--board-portrait-photo, clamp(180px, 30cqw, 420px));
+}
+#root .family-hub.hub-board.hub-board-portrait > .hub-grid > .hub-today { grid-column: 1; grid-row: 1; }
+#root .family-hub.hub-board.hub-board-portrait > .hub-grid > .hub-tomorrow { grid-column: 2; grid-row: 1; }
+#root .family-hub.hub-board.hub-board-portrait > .hub-grid > .hub-person-section { grid-column: 1 / -1; grid-row: 2; }
+#root .family-hub.hub-board.hub-board-portrait > .hub-grid > .hub-messages { grid-column: 1 / -1; grid-row: 3; }
+#root .family-hub.hub-board.hub-board-portrait > .hub-grid > .hub-display-photo { grid-column: 1 / -1; grid-row: 4; }
+#root .family-hub.hub-board.hub-board-portrait > .hub-grid > .hub-important { grid-column: 1 / -1; grid-row: auto; }
+#root .family-hub.hub-board.hub-board-portrait .hub-person-section .hub-person-grid { display: flex !important; flex-flow: row wrap; grid-template-columns: none; }
+#root .family-hub.hub-board.hub-board-portrait .hub-person-section .hub-person.hub-person-idle { flex: 0 0 auto !important; width: auto !important; }
+/* Portrait panels are read from across the kitchen: larger type than the landscape scale gives. */
+#root .family-hub.hub-board.hub-board-portrait .hub-panel-title h2 { font-size: clamp(22px, 3.3cqw, 40px); }
+#root .family-hub.hub-board.hub-board-portrait .hub-timeline > li > time { font-size: clamp(18px, 2.7cqw, 32px); }
+#root .family-hub.hub-board.hub-board-portrait .hub-timeline > li { grid-template-columns: clamp(22px, 3cqw, 34px) clamp(56px, 8.4cqw, 100px) minmax(0, 1fr); }
+#root .family-hub.hub-board.hub-board-portrait .hub-timeline .hub-item-title strong,
+#root .family-hub.hub-board.hub-board-portrait .hub-timeline .hub-dinner-title { font-size: clamp(19px, 2.9cqw, 34px); }
+#root .family-hub.hub-board.hub-board-portrait .hub-timeline > li > div > p { font-size: clamp(15px, 2.2cqw, 26px); }
+#root .family-hub.hub-board.hub-board-portrait .hub-person-section .hub-person-name > strong { font-size: clamp(19px, 2.8cqw, 32px); }
+#root .family-hub.hub-board.hub-board-portrait .hub-person-section .hub-person-name > .hub-person-activity { font-size: clamp(16px, 2.3cqw, 28px); }
+#root .family-hub.hub-board.hub-board-portrait .hub-person-section .hub-person.hub-person-idle .hub-person-name > strong { font-size: clamp(16px, 2.3cqw, 28px); }
+#root .family-hub.hub-board.hub-board-portrait .hub-person-section .avatar { width: clamp(40px, 5.6cqw, 64px); height: clamp(40px, 5.6cqw, 64px); }
+#root .family-hub.hub-board.hub-board-portrait .hub-person-idle-label { font-size: clamp(14px, 2cqw, 24px); }
+#root .family-hub.hub-board.hub-board-portrait .hub-timeline .hub-item-title strong { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* Member Home below the first screen: the household summary and week use the
+   board's glass, type and spacing instead of a separate admin-like look. */
+@media (min-width: 641px) {
+  #root .family-hub.hub-member.hub-board > .hub-home-week.hub-member-week-outside { margin-top: var(--board-gap); }
+  #root .family-hub.hub-member.hub-board :is(.hub-week.hub-member-week, .household-board-summary) {
+    background: rgb(14 24 40 / 0.6); border: 1px solid rgb(255 255 255 / 0.08); border-radius: var(--board-radius);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
+  #root .family-hub.hub-member.hub-board.hub-light :is(.hub-week.hub-member-week, .household-board-summary) { background: var(--board-glass); border-color: var(--board-edge); }
+  #root .family-hub.hub-member.hub-board .hub-week.hub-member-week {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: clamp(10px, 1cqw, 18px); align-items: end;
+  }
+  #root .family-hub.hub-member.hub-board .hub-week.hub-member-week > * { grid-column: 1 / -1; }
+  #root .family-hub.hub-member.hub-board .hub-week.hub-member-week > .hub-week-heading { grid-column: 1; grid-row: 1; align-self: center; }
+  #root .family-hub.hub-member.hub-board .hub-week.hub-member-week > .hub-week-person-filter { grid-column: 2; grid-row: 1; }
+  #root .family-hub.hub-member.hub-board .hub-week.hub-member-week > .hub-week-source-filter { grid-column: 3; grid-row: 1; }
+  #root .family-hub.hub-member.hub-board .hub-week.hub-member-week > :is(.hub-week-person-filter, .hub-week-source-filter) {
+    display: grid; grid-template-columns: minmax(170px, 220px); gap: 4px; margin: 0; font-size: 13px; color: var(--board-muted);
+  }
+  #root .family-hub.hub-member.hub-board .hub-week.hub-member-week > .hub-week-days { margin-top: clamp(14px, 1.2cqw, 22px); }
+  #root .family-hub.hub-member.hub-board .hub-week-heading h2 { font-size: clamp(20px, 1.5cqw, 28px); font-weight: 600; }
+  #root .family-hub.hub-member.hub-board .household-board-summary.has-preview {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px clamp(20px, 2.4cqw, 44px); padding: clamp(14px, 1.2cqw, 22px) clamp(16px, 1.5cqw, 26px);
+  }
+  #root .family-hub.hub-member.hub-board .household-board-summary.has-preview > .hub-panel-title { margin: 0; }
+  #root .family-hub.hub-member.hub-board .household-board-summary.has-preview > section { display: flex; align-items: baseline; gap: 10px; }
+  #root .family-hub.hub-member.hub-board .household-board-summary.has-preview > section h3 { margin: 0; font-size: 14px; font-weight: 500; color: var(--board-muted); }
+  #root .family-hub.hub-member.hub-board .household-board-summary .board-summary-dinner { display: inline-flex; gap: 8px; margin: 0; font-size: 17px; }
+  #root .family-hub.hub-member.hub-board .household-board-summary.has-preview > .household-board-edit-disclosure { margin-left: auto; }
+  #root .family-hub.hub-member.hub-board .household-board-summary.has-preview > .household-board-edit-disclosure[open] { flex: 0 0 100%; margin-left: 0; }
+}
+@media (min-width: 641px) {
+  #root .family-hub.hub-member.hub-board .hub-home-board:has(> .hub-home-modules:not(:empty)) { margin-bottom: 0; }
+  #root .home-background-content:has(> .family-hub.hub-member.hub-board) > .media-library-disclosure {
+    margin-top: var(--board-gap, 16px); background: rgb(14 24 40 / 0.6); border: 1px solid rgb(255 255 255 / 0.08); border-radius: clamp(14px, 1.2cqw, 20px); box-shadow: none;
+  }
+}
+
+/* Idle people as wrapping chips again: each chip keeps its full name on one
+   line (no letter-wide collapse), and the family card no longer grows past
+   the first row on 16:9 screens. */
+#root .family-hub.hub-board .hub-person-section .hub-person-grid,
+#root .family-hub.hub-member.hub-board .hub-person-section:is(.hub-people-summary) .hub-person-grid { flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
+#root .family-hub.hub-board .hub-person-section .hub-person.hub-person-idle { flex: 0 0 auto; width: auto; max-width: 100%; }
+#root .family-hub.hub-board .hub-person-section .hub-person.hub-person-idle > header,
+#root .family-hub.hub-board .hub-person-section .hub-person.hub-person-idle .hub-person-identity { width: auto; max-width: 100%; }
+#root .family-hub.hub-board .hub-person-section .hub-person.hub-person-idle .hub-person-name { min-width: 0; }
+
+/* All-day items (issue #29): no visible time label; the title stays in the
+   same column as timed titles so the list keeps one left edge. */
+#root .family-hub .hub-timeline > li > time { flex: none; min-width: 3.2em; }
+/* Portrait rows may wrap a long title to two lines: let the row grow instead of clipping into the next one. */
+#root .family-hub.hub-board.hub-board-portrait .hub-day .hub-timeline > li { max-height: none; }
+/* Portrait: content rows take what they need, the photo takes what is left, so the board fits one screen. */
+#root .family-hub.hub-board.hub-board-portrait > .hub-grid { grid-template-rows: auto auto auto minmax(140px, 1fr); }
+#root .family-display-page:has(.hub-board-portrait) .display-main { min-height: 0; }
+/* Portrait: secondary text must still be readable from across the kitchen. */
+#root .family-hub.hub-board.hub-board-portrait .hub-hero .hub-subtitle { font-size: clamp(17px, 2.4cqw, 28px); }
+#root .family-hub.hub-board.hub-board-portrait .hub-hero-clock .connection-pill { font-size: clamp(14px, 1.9cqw, 20px); }
+#root .family-hub.hub-board.hub-board-portrait .hub-person-idle-label { font-size: clamp(16px, 2.2cqw, 24px); }
+#root .family-hub.hub-board.hub-board-portrait .hub-messages :is(time, small) { font-size: clamp(15px, 2cqw, 22px); }
+#root .family-hub.hub-board.hub-board-portrait .hub-display-photo :is(figcaption, .media-caption, p) { font-size: clamp(18px, 2.5cqw, 28px); }
+
+/* Issue #29 round 2: all-day rows are a deliberate band at the top of the day: no empty time gap, no checkbox ring. */
+#root .family-hub.hub-board .hub-timeline > li.hub-all-day {
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: clamp(4px, 0.4cqw, 8px);
+  padding: clamp(7px, 0.6cqw, 12px) clamp(10px, 0.9cqw, 16px);
+  border: 0;
+  border-inline-start: 4px solid var(--board-accent, #8fd3c7);
+  border-radius: clamp(8px, 0.7cqw, 12px);
+  background: rgb(255 255 255 / 0.07);
+}
+#root .family-hub.hub-board.hub-light .hub-timeline > li.hub-all-day { background: rgb(20 40 60 / 0.06); }
+#root .family-hub.hub-board .hub-timeline > li.hub-all-day::before,
+#root .family-hub.hub-board .hub-timeline > li.hub-all-day > :is(time, .hub-week-icon, span[aria-hidden="true"]) { display: none; }
+#root .family-hub.hub-board .hub-timeline > li.hub-all-day > div { grid-column: 1; }
+#root .family-hub.hub-board .hub-timeline > li.hub-all-day + li { border-top: 0; }
+#root .family-hub.hub-board.hub-board-portrait .hub-day .hub-timeline > li.hub-all-day { max-height: none; }
+/* Stale calendar marker: on the board only the ◷ glyph (full text in title/details) so it never pushes titles into an ellipsis. */
+#root .family-hub.hub-board .calendar-stale:not(.calendar-stale-detail) { padding: 0 4px; border: 0; background: transparent; margin-inline-start: 4px; opacity: 0.75; }
+#root .family-hub.hub-board .calendar-stale:not(.calendar-stale-detail) .calendar-stale-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#root .family-hub.hub-board :is(.media-display-playback, .hub-home-photos) .media-slideshow,
+#root .family-hub.hub-board :is(.media-display-playback, .hub-home-photos) .media-slide,
+#root .family-hub.hub-board :is(.media-display-playback, .hub-home-photos) .media-slide > img { width: 100%; max-width: none; }
+#root .family-hub.hub-board :is(.media-display-playback, .hub-home-photos) .media-slide > img { object-fit: cover; }
+#root .family-hub.hub-board .calendar-stale:not(.calendar-stale-detail) > [aria-hidden="true"] { font-size: 0.85em; }
+/* Portrait board: secondary labels readable from across the kitchen. */
+#root .family-hub.hub-board.hub-board-portrait .hub-day .hub-timeline .hub-dinner-label,
+#root .family-hub.hub-board.hub-board-portrait .hub-day .hub-collection-link,
+#root .family-hub.hub-board.hub-board-portrait .hub-hero .hub-hero-clock > span:first-child,
+#root .family-hub.hub-board.hub-board-portrait .hub-messages .hub-message-meta strong { font-size: clamp(15px, 2.4cqw, 22px); }
+/* Portrait board: busy people in two columns so the whole family fits above the fold on 800×1280. */
+@container (min-width: 700px) {
+  #root .family-hub.hub-board.hub-board-portrait .hub-person-section .hub-person-grid { column-gap: clamp(14px, 2cqw, 28px); }
+  #root .family-hub.hub-board.hub-board-portrait .hub-person-section .hub-person:not(.hub-person-idle) { flex: 1 1 calc(50% - clamp(14px, 2cqw, 28px)) !important; width: auto !important; min-width: 0; }
+  #root .family-hub.hub-board.hub-board-portrait .hub-person-section .hub-person-idle-label { flex: 1 0 100%; }
+}
+#root .family-hub.hub-board.hub-board-portrait > .hub-grid { grid-template-rows: auto auto auto minmax(104px, 1fr); }
+#root .family-hub.hub-board.hub-board-portrait .calendar-stale:not(.calendar-stale-detail) > [aria-hidden="true"] { font-size: 0.95em; }
+#root .family-hub.hub-board.hub-board-portrait .hub-day .hub-empty { font-size: clamp(15px, 2.2cqw, 24px); }
+/* Issue #29: idle "Ingenting planlagt" chips keep their own width in every theme (light + combined rules collapsed them to 0 and they overlapped). */
+#root .family-hub.hub-board .hub-person-section .hub-person-grid > .hub-person.hub-person-idle { flex: 0 0 auto !important; width: auto !important; min-width: max-content !important; max-width: 100%; grid-column: auto !important; }
+#root .family-hub.hub-board .hub-person-section .hub-person-grid > .hub-person.hub-person-idle .avatar { width: clamp(30px, 2.4cqw, 44px) !important; height: clamp(30px, 2.4cqw, 44px) !important; flex: none; }
+#root .family-hub.hub-board .hub-person-section .hub-person-grid > .hub-person.hub-person-idle { container-type: normal; }
+/* Round 22 critics: show long titles in full where the portrait board has room, keep the family grid even, idle chips on the label row. */
+@container (min-width: 1000px) {
+  #root .family-hub.hub-board.hub-board-portrait .hub-timeline .hub-item-title strong { -webkit-line-clamp: 3; }
+  #root .family-hub.hub-board.hub-board-portrait .hub-person-section .hub-person-name > .hub-person-activity { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}
+@container (min-width: 700px) {
+  #root .family-hub.hub-board.hub-board-portrait .hub-person-section .hub-person:not(.hub-person-idle) { flex: 0 1 calc(50% - clamp(14px, 2cqw, 28px)) !important; }
+}
+#root .family-hub.hub-board.hub-board-portrait .hub-person-section .hub-person-grid > .hub-person-idle-label { flex: 0 0 auto !important; width: auto !important; align-self: center; margin: 0 clamp(6px, 1cqw, 14px) 0 0; }
+#root .family-hub.hub-board.hub-board-portrait .hub-person-section .hub-person-grid { align-items: center; row-gap: clamp(6px, 0.8cqw, 12px); }
+#root .family-hub.hub-board .calendar-stale:not(.calendar-stale-detail) > [aria-hidden="true"] { font-size: 1em !important; }
+#root .family-hub.hub-board.hub-board-portrait .hub-messages .display-card-body { text-wrap: pretty; }
+#root .family-hub.hub-board.hub-board-portrait .hub-timeline .hub-item-title strong { -webkit-line-clamp: 3; }
+@container (min-width: 1000px) {
+  #root .family-hub.hub-board.hub-board-portrait .hub-timeline .hub-item-title strong { -webkit-line-clamp: 4; }
+  #root .family-hub.hub-board.hub-board-portrait .hub-person-section .hub-person-name > .hub-person-activity { -webkit-line-clamp: 3; }
+}
+#root .family-hub.hub-board.hub-board-portrait .hub-person-section .hub-person-grid > .hub-person.hub-person-idle { align-self: center; margin-block: 0; }
+
+/* Issue #22: all-day context must be readable on the default landscape board,
+   including the full school-closure title. The band grows with its text. */
+#root .family-hub.hub-board:not(.hub-board-portrait) .hub-day .hub-timeline > li.hub-all-day { flex: 0 0 auto; max-height: none; }
+#root .family-hub.hub-board:not(.hub-board-portrait) .hub-timeline > li.hub-all-day .hub-item-title strong {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+
+/* The actual display shell contributes 16px top padding and a 48px header.
+   Budget the remaining viewport, including a 16px bottom margin, rather than
+   allowing intrinsic six-person rows to push the note/photo past the screen.
+   Additional modules still follow in normal document flow. */
+#root .family-display-page .family-hub.hub-display.hub-board.hub-low-height:not(.hub-board-portrait) {
+  --board-low-row: clamp(156px, 13cqw, 190px);
+  height: calc(100svh - 80px);
+  min-height: 0;
+}
+#root .family-hub.hub-display.hub-board.hub-low-height:not(.hub-board-portrait) > .hub-grid { min-height: 0; }
+#root .family-hub.hub-display.hub-board.hub-low-height:not(.hub-board-portrait) .hub-person-section .hub-person:not(.hub-person-idle) { min-height: 48px; }
+#root .family-hub.hub-display.hub-board.hub-low-height:not(.hub-board-portrait) .hub-person-section .hub-person > header { display: block; padding: 0; }
+#root .family-hub.hub-display.hub-board.hub-low-height:not(.hub-board-portrait) .hub-person-section .hub-person-identity { min-height: 44px; }
+#root .family-hub.hub-display.hub-board.hub-low-height:not(.hub-board-portrait) .hub-person-section .hub-person-identity .avatar { width: 40px; height: 40px; }
+#root .family-hub.hub-display.hub-board.hub-low-height:not(.hub-board-portrait) .hub-day .hub-timeline > li:not(.hub-all-day):not(.hub-day-dinner) { flex: 0 0 auto; }
+/* Overflow content remains reachable on unusually dense/zoomed boards. */
+#root .family-hub.hub-display.hub-board.hub-low-height:not(.hub-board-portrait) :is(.hub-timeline, .hub-person-grid) { overflow-y: auto; }
+#root .family-hub.hub-display.hub-board.hub-low-height:not(.hub-board-portrait) .hub-collection-link { flex: none; min-height: 44px; }
+
+/* Empty days and idle people need only their content height. Let the background
+   breathe below the low row instead of stretching blank cards to fill it. */
+#root .family-hub.hub-display.hub-board:not(.hub-board-portrait) > .hub-grid:not(:has(.hub-day [data-item-id], .hub-day-school, .hub-birthday-row, .hub-person:not(.hub-person-idle))) {
+  flex: 0 0 auto;
+  grid-template-rows: auto var(--board-low-row);
+}
+#root .family-hub.hub-display.hub-board:not(.hub-board-portrait) > .hub-grid:not(:has(.hub-day [data-item-id], .hub-day-school, .hub-birthday-row, .hub-person:not(.hub-person-idle))) .hub-day { min-height: 190px; }
+.family-display-page .display-dinner-editor > summary { min-height: 44px; padding: 10px 16px; cursor: pointer; }

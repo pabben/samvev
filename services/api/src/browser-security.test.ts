@@ -46,6 +46,9 @@ test('browser security headers cover static, unauthorized and not-found response
     const response=await secure.inject({method:'GET',url:'/',headers:{'x-forwarded-proto':'http'}});
     assert.equal(response.statusCode,200,response.body);
     assertBrowserHeaders(response,true);
+    const display=await secure.inject({method:'GET',url:'/display'});
+    assert.equal(display.statusCode,200,display.body);
+    assertBrowserHeaders(display,true);
   }finally{
     await secure.close();
   }
@@ -61,6 +64,11 @@ test('browser security headers cover static, unauthorized and not-found response
       const response=await embeddable.inject({method:'GET',url});
       assertBrowserHeaders(response,true);
     }
+    const bridge=await embeddable.inject({method:'GET',url:'/api/v1/ha/snapshot'});
+    assert.equal(bridge.statusCode,401,bridge.body);
+    assertBrowserHeaders(bridge,true);
+    const oauth=await embeddable.inject({method:'GET',url:'/api/v1/calendar/oauth/google/callback'});
+    assertBrowserHeaders(oauth,true);
     const post=await embeddable.inject({method:'POST',url:'/display',headers:{origin:'https://samvev.test'}});
     assertBrowserHeaders(post,true);
   }finally{

@@ -1,4 +1,22 @@
-# Round 18 design and external display test publication — 2026-11-06
+# Current public status — 2026-11-19 (Round 19B)
+
+Public app and worker run source `8391041ca17ffea124870118b7312f0c50e3da5c` on schema 48. The focused Home composition follow-up passed 274/274 web tests, typecheck, a clean 60-image isolated browser proof, scoped reviews, public backup/isolated restore/cutover/postrestore and authenticated HTTPS smoke 11/11. See [Round 19B report](../design/review/ROUND_19B_REPORT.md) and [synthetic manifest](../design/review/round-19b/after/manifest.json). The earlier Round 19 source `c3ad869e207820d4edadd9b478c212ac6bb3d121` is the immediate rollback image. The original Round 19 feature review and open owner checks remain applicable.
+
+---
+
+# Historical Round 19 public status — 2026-11-19
+
+Public app and worker run source `c3ad869e207820d4edadd9b478c212ac6bb3d121` on schema 48. The 60-image isolated display proof, 783/783 tests, workspace typecheck, backup/isolated restore/cutover/postrestore, healthy containers and authenticated public HTTPS smoke 11/11 passed. The signed source is on `feat/m3-family-hub`; the separate [Round 19 report](../design/review/ROUND_19_REPORT.md) and [synthetic visual manifest](../design/review/round-19/after/manifest.json) record scope and limits. #22 visual acceptance, physical fridge, the private failing ICS calendar and Windows Chrome select contrast remain open. School AI jobs and schedules were not changed.
+
+---
+
+# Historical issue #20 cleanup and issue review — 2026-11-13
+
+At that checkpoint, public source/deploy was `079abc88b0152d04e2cb24656b4ebb9eb8092ecb`, a descendant of the previously live HA source `92ac58bebe09565b8130fb46ebd18c7608b8cf7a`. Schema remains 48. Disconnected calendar cleanup now respects the API's 12-entry batch limit, preserves confirmation revisions, reports partial success, and reconciles stale entries after reactivation or permission changes. #18's appearance summary and #19's logo layout are corrected. Local isolated QA passed 772/772; workspace check and clean-source 48-image browser proof passed. Public backup, isolated pre/post restores, image-bound rollback proof, cutover, healthy app/worker/db and HTTPS smoke 11/11 with 15/15 served asset hashes passed. See [issue review](../design/review/ISSUE_20_STATUS_20261113.md) and [visual manifest](../design/review/issue-20-20261113/manifest.json). Physical fridge/iPad/Windows Chrome and private provider checks are not claimed.
+
+---
+
+# Historical Round 18 design and external display test publication — 2026-11-06
 
 Public source/deploy is `eccb1554081c9600a6f3e63b9fc855854aaa9596`. A clean 45-image synthetic browser set, isolated full QA, TypeScript, security/requirements/UX review and release gate passed. Public code-only backup, isolated restore, cutover, postrestore, health and 13 exact asset hashes passed. A fresh authenticated public login test was unavailable because the prior temporary synthetic credential had been deleted; physical fridge testing remains owner-only. School A/B execution and schedules were not changed; unpublished AI source `727c8dc` was explicitly reverted before the design candidate. See [Round 18 report](../design/review/ROUND_18_REPORT.md) and [manifest](../design/review/round-18/after/manifest.json).
 
@@ -1253,3 +1271,109 @@ web unit tests and the workspace type checks pass. Not run: Docker E2E/display-p
 (no Docker access on this host), physical device test, deployment. Behaviour
 changes: landscape boards show one household note with a "see all" link, and
 phones list up to three of today's remaining activities instead of one.
+
+## Portrait board and member Home below the fold — 2026-11-12 (branch `feat/portrait-board`, not deployed)
+
+- Portrait shared displays (fridge panels) now use the #22 board, stacked: today and tomorrow side by side, then family, note and photo at full width, with larger type for reading at a distance. A blind critic preferred it over the previous portrait layout.
+- Idle people are wrapping chips again on landscape displays and member Home. The previous column layout pushed the note/photo row below the 1280×752 screen; long synthetic names still render full width or wrap to their own line inside the card.
+- Member Home below the first screen: the household summary is one row, the week filters sit beside the week navigation, and the week and photo panels use the board glass. "Hele dagen" is hidden visually in the week list too (screen readers still hear it). The photo panel toggle uses a plain "+" so it no longer renders as a missing-glyph box.
+- Checks: `tsc --noEmit`, `npm run check`, 261/261 web unit tests. Not run: Docker display-proof E2E, physical device test.
+
+## Native Home Assistant adapter — 2026-11-12 (isolated development only)
+
+Branch `feat/native-ha-bridge` extends the current `feat/m3-family-hub` baseline
+`a298203` for the separate `pabben/samvev-homeassistant` custom integration. This
+is native HA entity support, separate from PR #25's iframe embedding. It does
+not install into active HA, deploy Samvev or modify production configuration.
+
+Delivered: explicit default-deny household/person/source/list export policy,
+six scoped HA capabilities using existing hashed/revocable credentials, standard
+shopping-board mutations through HouseholdBoardService, connection-authored
+messages using existing lifecycle tables, own events in existing integration_items,
+read-only imported-calendar interval exports and Samvev-calendar import-loop
+prevention. Migration047 is additive. Board receipts/created-by actors identify
+the integration connection; message/event audits also record the credential.
+No HA dashboard user is impersonated as a Samvev person.
+The bounded HA authentication budget also covers the supported50-source polling
+volume while preserving legacy and invalid-token abuse limits.
+
+Main-agent verification: complete workspace typecheck passed; independent QA's
+clean complete API run passed **493/493**, zero skipped/failed. Three actual-server
+roundtrip tests passed against real Samvev HTTP and actual HA entities/actions:
+shopping mutations/CAS/repeated-press protection, member+HA messages/lifecycle,
+native calendar creation/DST/all-day/edit/cancellation, imported calendar complete
+reads/read-only flags, HA reload, narrowing grants and revocation, and actual
+manager provisioning. The HA unit/harness suite separately verifies timed30s
+polling, outage recovery, durable retry metadata and in-flight disclosure fencing.
+
+Actual isolated HA2026.2.3 frontend screenshots were reviewed at1280x752 and390x844,
+light/dark, using only synthetic data. A single measured server-ack-to-dashboard
+update was **24.219s** with a30s polling interval; native checkbox changes were
+confirmed by Samvev. This is not a real-time or maximum-delay guarantee.
+Physical Shelly firmware/touch/session validation remains unverified.
+
+Security review findings were fixed with regressions: write-only response reads,
+calendar writes retaining removed recipients, stale receipt audience reads,
+browser-added display audiences, and delayed HA calendar responses after sharing
+changes. No secret or private household data was introduced. See
+`docs/implementation/HA_BRIDGE_API.md` and ADR0026 for contract, migration and
+rollback boundaries. Adapter validation/screenshots and installation instructions
+live in its separate repository. No merge, tag, release or production deployment.
+
+## Issue #29: no "Hele dagen" text, fridge portrait gauntlet — 2026-11-13 (branch `fix/issue-29`, not deployed)
+
+- No visible "Hele dagen" anywhere: day cards, week list, person rows, detail cards, the display's selected card, school meta and the calendar import preview. Screen readers still hear it (`sr-only`). All-day items come first and their titles stay in the same column as timed titles; long titles are clamped/ellipsized without overlap.
+- Portrait board (fridge, 800×1280): rows grow for two-line titles, the photo absorbs the leftover height so the board fits one screen, and secondary text is larger.
+- Blind gauntlet, 3 independent judges, fridge 800×1280 against the prospect TV surface: ours chosen 3–0.
+- Checks: `tsc --noEmit`, `npm run check`, 261/261 web unit tests (the all-day label test now expects the screen-reader-only label). Not run: Docker display-proof E2E, physical device test.
+
+
+## Explicit HA writes to shared native content — 2026-11-13 (development candidate)
+
+Branch `fix/ha-native-household-writes` preserves current production baseline
+`58d9d96` (including display readability and scoped bridge metadata), including the
+merged HA bridge from PR #28 (`3451bcf`). Migration 048 adds the manager-owned
+`allowSharedNativeWrites` policy, default false. It permits existing UI-authored
+native message edits/withdrawals and other connections' genuine native HA events
+only under paired read/write capabilities and complete household/person grants.
+Original authors/source IDs remain unchanged; the editing connection is audited.
+Existing same-household display recipients require the explicit flag and household
+sharing, and their selection cannot be widened by HA. Monitor/worker-generated
+messages and provider/generic producer appointments remain read-only.
+
+The Samvev calendar UI has no local appointment editor/member CRUD API at this
+baseline. No roundtrip for UI-created local appointments is claimed; no new UI or
+calendar engine is introduced. Genuine native HA event and normal UI message
+roundtrips are tested separately. Disclosure flags and durable receipt replay use
+the same current policy/type/full-target checks, including withdrawal tombstones.
+
+Independent main-agent verification passed: all 499 API tests, the whole-workspace
+TypeScript checks, and five cross-repository tests running the actual Samvev API
+and HA integration against an isolated synthetic database. These include an HA
+action editing/withdrawing a UI-authored message and actual provisioning/reuse of
+all six capabilities with explicit sharing. Security review findings concerning
+producer-controlled provenance and display revocation/expiry during lock waits
+were fixed with regressions. No private household data is part of this entry.
+Production deployment/restore evidence is a separate operator record; this test
+result does not claim a live HA install or physical Shelly validation. Policy
+rollback is disabling the new false-default flag, retaining additive schema/data.
+
+## Issue #29 round 2: owner findings from the real fridge — 2026-11-14 (branch `fix/issue-29-round2`)
+
+Owner findings from the physical portrait tablet and their fixes (synthetic data only):
+
+1. **Portrait at any resolution.** A paired display now uses the stacked portrait board whenever it is in portrait orientation, not only below 1000 px width. 1200×1920 previously fell back to three narrow columns with empty space. Busy people sit in two columns on wide portrait screens, so 800×1280 fits above the fold with an all-day event, long titles and six people.
+2. **Nothing raw below the board.** When the family board is shown on `/display`, secondary cards (calendar items, new message, worth remembering, next, shopping list, week) are no longer rendered below it. The board is the whole screen.
+3. **No false "…".** The stale calendar badge ("Kan være utdatert") is shown on the board as a ◷ glyph with the full text as an accessible label and tooltip, so it no longer forces a fitting title into an ellipsis.
+4. **"Ingenting planlagt" chips** no longer overlap in light theme. The cause was inline-size containment (`.hub-light.hub-wide .hub-person`) collapsing the chips to 0 px. The board also no longer uses the adaptive card grid.
+5. **All-day rows** drop the empty time column and render as a deliberate tinted band at the top of the day, in both the board and the week list.
+6. **Home:** a temperature sensor shows either its last known value with a time, or "Utilgjengelig", never both. Home Assistant controls rerun a refresh that was requested while another was in flight, instead of staying on "Gjør alt klart …" until the next 60 s poll.
+7. **Greeting:** 23–05 says "God natt". The family card is called "Familien" on every surface.
+
+Checks: `tsc --noEmit`, `npm run check`, 264/264 web unit tests (new night-greeting and single-temperature-state assertions). Blind gauntlet rounds at 800×1280 and 1200×1920 against the prospect are recorded in the issue #29 comment. Not run: Docker display-proof E2E or the physical device; the owner confirms on the fridge.
+
+## Round 19: display fit and ICS error clarity — 2026-11-19
+
+Public app and worker source: `c3ad869e207820d4edadd9b478c212ac6bb3d121`, schema 48. This is a descendant of the issue #29 round-2 candidate. The 1280×752 family display now fits its full message/photo row with 16 px bottom clearance, wraps long all-day titles, keeps 44 px person targets in both themes, and shortens empty cards. Explicitly selected grocery content remains visible under existing grants; dinner is not repeated, and preview follows the same board policy. ICS notices no longer show raw placeholders or confuse download size with occurrence limits, and moved recurring events overlapping the window are retained.
+
+Verification: isolated 783/783 workspace tests and typecheck PASS; 60 source-bound synthetic browser captures PASS; security/requirements/UX review findings addressed. The public code-only schema-48 cutover used fresh backups, isolated restore and a retained rollback image/Compose override. App, worker and DB are healthy; public HTTPS synthetic login/navigation/asset/logout smoke passed 11/11. See `docs/design/review/ROUND_19_REPORT.md` and its selected 14-image manifest. Physical fridge, owner visual acceptance for #22, Windows theme-menu contrast and the private failing ICS source remain separate checks. No AI task, schedule, HA connection, user data or vault was changed in this round.

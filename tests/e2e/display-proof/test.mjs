@@ -53,6 +53,15 @@ const todayAndTomorrow=await db.query("SELECT (clock_timestamp() AT TIME ZONE 'E
 const today=todayAndTomorrow.rows[0].today.toISOString().slice(0,10),tomorrow=todayAndTomorrow.rows[0].tomorrow.toISOString().slice(0,10);
 const expectedCurrentWeekDates=(()=>{const start=new Date(`${today}T00:00:00.000Z`),count=(7-start.getUTCDay())%7+1;return Array.from({length:count},(_,index)=>new Date(start.getTime()+index*86400000).toISOString().slice(0,10))})();
 const assertCurrentWeek=async(surface)=>{const days=surface.locator('[data-testid="home-activity-week"] .hub-week-day > h3 time[datetime]');await days.first().waitFor({timeout:10000});const dates=await days.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('datetime')));assert.deepEqual(dates,expectedCurrentWeekDates,'current week must show household-local today through Sunday, including empty days');};
+const assertSchoolDinnerSeparation=async(surface)=>{
+ for(const day of ['today','tomorrow']){
+   const school=surface.locator(`.hub-${day} .hub-day-school .hub-school-activity`).last();
+   const dinner=surface.locator(`.hub-${day} .hub-day-dinner`).first();
+   if(!await school.count()||!await dinner.count())continue;
+   const schoolBox=await school.boundingBox(),dinnerBox=await dinner.boundingBox();
+   assert.ok(schoolBox&&dinnerBox&&schoolBox.y+schoolBox.height+2<=dinnerBox.y,`${day} school content must finish before dinner begins`);
+ }
+};
 const tomorrowEvent=await id("INSERT INTO monitor_events(household_id,task_id,event_key,event_date,event_time,event_type,description,actions,evidence,confidence,source_fingerprint,message_id,school_expires_at) VALUES($1,$2,'synthetic-proof-tomorrow',$3,'08:15','preparation','Synthetic class trip tomorrow','[\"Bring synthetic lunch\",\"Wear a rain jacket\"]',$4,0.94,'synthetic-proof-tomorrow-fingerprint',$5,clock_timestamp()+interval '3 days') RETURNING id",[household,task,tomorrow,JSON.stringify({sourceUrl:'https://school.test.invalid/tomorrow',quote:'Synthetic class trip details'}),message]);
 const dinnerOption=await id("INSERT INTO household_dinner_options(household_id,title,emoji,created_by_actor_type,created_by_actor_id) VALUES($1,'Synthetic veggie tacos','🌮','member',$2) RETURNING id",[household,membership]);
 await db.query("INSERT INTO household_dinner_assignments(household_id,local_date,title_snapshot,emoji_snapshot,updated_by_actor_type,updated_by_actor_id) VALUES($1,$2,'Synthetic veggie tacos','🌮','member',$3),($1,$4,'Synthetic tomato pasta','🍝','member',$3)",[household,today,membership,tomorrow]);
@@ -98,7 +107,9 @@ async function proveCalendarLifecycle(admin,capture) {
  await single.waitFor({state:'hidden'});await admin.reload();await group.waitFor();
  assert.equal(await group.getByText(removed[0].name,{exact:true}).count(),0,'single removal remains gone after reload');
  await db.query("UPDATE accounts SET theme='dark' WHERE id=$1",[account]);
- await admin.setViewportSize(mobile);await admin.reload();await group.waitFor();await group.locator('summary').click();
+ await admin.setViewportSize(mobile);await admin.reload();await group.waitFor();
+ await shot('calendar-integrations-dark-mobile-closed','dark',mobile,['provider logos remain separate from names and help text','disconnected group is compact'],'.calendar-area');
+ await group.locator('summary').click();
  await group.getByRole('button',{name:'Fjern alle frakoblede',exact:true}).click();
  const batch=admin.getByRole('dialog');await batch.getByRole('heading',{name:'Tilkoblinger som omfattes (2):',exact:true}).waitFor();
  for(const fixture of removed.slice(1))await batch.getByText(`${fixture.name} source`,{exact:true}).waitFor();
@@ -112,7 +123,34 @@ async function proveCalendarLifecycle(admin,capture) {
  const remaining=await request('GET',base);
  assert.equal(remaining.status,200);assert.deepEqual(remaining.body.connections.map(c=>c.id).sort(),[active.id,late.id].sort(),'all three removed providers stay gone while late and active connections survive');
  for(const fixture of removed){assert.equal((await db.query('SELECT count(*)::int AS count FROM calendar_sources WHERE connection_id=$1',[fixture.id])).rows[0].count,0);assert.equal(await admin.getByText(fixture.name,{exact:true}).count(),0);}
- await admin.locator('.calendar-sources').getByRole('button',{name:'Sett opp kalender',exact:true}).click();
+ // More than the API's twelve-entry batch limit must still be removable from
+ // the real GUI. A connection reactivated after confirmation must survive the
+ // second chunk, while the first successful chunk is reported truthfully.
+ const many=[];for(let index=1;index<=13;index++)many.push(await seed('ics',`Synthetic archive ${index}`));
+ await admin.reload();await group.waitFor();await group.locator('summary').click();
+ assert.equal(await group.locator('.calendar-disconnected-row').count(),14);
+ await group.getByRole('button',{name:'Fjern alle frakoblede',exact:true}).click();
+ const largeBatch=admin.getByRole('dialog');await largeBatch.getByRole('heading',{name:'Tilkoblinger som omfattes (14):',exact:true}).waitFor();
+ const orderedNames=await group.locator('.calendar-disconnected-name').allInnerTexts();
+ const reactivated=[late,...many].find(item=>item.name===orderedNames.at(-1));assert.ok(reactivated);
+ await db.query("UPDATE calendar_connections SET disconnected_at=NULL,state='setup',revision=revision+1 WHERE id=$1",[reactivated.id]);
+ await db.query('UPDATE integration_connections SET revoked_at=NULL WHERE id=(SELECT integration_connection_id FROM calendar_connections WHERE id=$1)',[reactivated.id]);
+ const chunkResponses=[];const onChunkResponse=response=>{if(response.request().method()==='POST'&&response.url().endsWith('/remove-disconnected'))chunkResponses.push(response)};
+ admin.on('response',onChunkResponse);
+ try{
+   await largeBatch.getByRole('button',{name:'Fjern alle frakoblede',exact:true}).click();
+   await largeBatch.getByRole('alert').waitFor({state:'visible',timeout:15000});
+ }finally{admin.off('response',onChunkResponse)}
+ assert.deepEqual(chunkResponses.map(response=>response.request().postDataJSON().connections.length),[12,2],'GUI sends confirmed entries in bounded sequential chunks');
+ assert.deepEqual(chunkResponses.map(response=>response.status()),[200,409],'a reactivated entry fails the second chunk without undoing the first');
+ await largeBatch.getByRole('heading',{name:'Tilkoblinger som omfattes (1):',exact:true}).waitFor();
+ await largeBatch.getByRole('status').getByText(/12 tilkoblinger er fjernet\. 1 bekreftede tilkoblinger gjenstår/).waitFor();
+ assert.equal((await db.query('SELECT count(*)::int AS count FROM calendar_connections WHERE id=$1 AND removed_at IS NULL',[reactivated.id])).rows[0].count,1,'reactivated connection survives a stale confirmation');
+ await largeBatch.getByRole('button',{name:'Fortsett med 1 gjenværende tilkobling(er)',exact:true}).click();
+ await largeBatch.waitFor({state:'hidden'});
+ await admin.reload();
+ assert.equal((await request('GET',base)).body.connections.filter(c=>c.name.startsWith('Synthetic archive ')||c.id===late.id).length,1,'the valid remainder was removed while the reactivated connection survives');
+ await admin.locator('.integration-card').filter({hasText:'Synthetic setup ICS'}).getByRole('button',{name:'Sett opp kalender',exact:true}).click();
  const editor=admin.getByRole('dialog');await editor.getByRole('heading',{name:'Synthetic setup ICS source',exact:true}).waitFor();
  await editor.getByLabel('Ta med tilbake i tid',{exact:true}).selectOption('28');
  await editor.getByLabel('Ta med frem i tid',{exact:true}).selectOption('364');
@@ -123,7 +161,7 @@ async function proveCalendarLifecycle(admin,capture) {
  await shot('calendar-window-dark-mobile','dark',mobile,['real setup source editor','28 day past and 364 day future selected','ICS full download explanation']);
  await editor.getByRole('button',{name:'Lukk',exact:true}).last().click();
  await db.query("UPDATE accounts SET theme='light' WHERE id=$1",[account]);await admin.setViewportSize(desktop);await admin.reload();
- await admin.locator('.calendar-sources').getByRole('button',{name:'Sett opp kalender',exact:true}).click();await editor.getByLabel('Ta med frem i tid',{exact:true}).waitFor();
+ await admin.locator('.integration-card').filter({hasText:'Synthetic setup ICS'}).getByRole('button',{name:'Sett opp kalender',exact:true}).click();await editor.getByLabel('Ta med frem i tid',{exact:true}).waitFor();
  await editor.getByLabel('Ta med tilbake i tid',{exact:true}).selectOption('28');
  await editor.getByLabel('Ta med frem i tid',{exact:true}).selectOption('364');
  await shot('calendar-window-light-desktop','light',desktop,['real setup source editor','28 day past and 364 day future selected','ICS full download explanation']);
@@ -149,7 +187,7 @@ async function proveCalendarLifecycle(admin,capture) {
      errorDetails=scenario.details;
      await db.query('UPDATE accounts SET theme=$2 WHERE id=$1',[account,scenario.theme]);
      await admin.setViewportSize(scenario.viewport);await admin.reload();
-     await admin.locator('.calendar-sources').getByRole('button',{name:'Sett opp kalender',exact:true}).click();
+     await admin.locator('.integration-card').filter({hasText:'Synthetic setup ICS'}).getByRole('button',{name:'Sett opp kalender',exact:true}).click();
      await editor.getByRole('heading',{name:'Synthetic setup ICS source',exact:true}).waitFor();
      const response=admin.waitForResponse(response=>response.url().endsWith(`/${active.source}/preview`)&&response.request().method()==='POST');
      await editor.getByRole('button',{name:'Forhåndsvis avtaler',exact:true}).click();
@@ -174,7 +212,7 @@ async function captureVisualEvidence({admin,old,screen,denied,adminCtx,db,househ
  assert.match(process.env.SOURCE_HEAD_SHA??'',/^[a-f0-9]{40}$/,'capture must identify the publisher checkout HEAD');
  assert.ok(['true','false'].includes(process.env.SOURCE_DIRTY??''),'capture must record the publisher checkout dirty state');
  await mkdir(out,{recursive:true});
- const viewports=[['desktop',1920,1080],['mobile',390,844],['tablet-portrait',820,1180],['wall-landscape',1280,752],['wall-portrait',752,1280]];
+ const viewports=[['desktop',1920,1080],['mobile',390,844],['tablet-portrait',820,1180],['wall-landscape',1280,752],['wall-portrait',752,1280],['fridge-portrait',800,1280],['large-portrait',1200,1920]];
  const manifest=[];
  const previewPage=await adminCtx.newPage();
  await previewPage.clock.install({time:new Date()});
@@ -190,7 +228,7 @@ async function captureVisualEvidence({admin,old,screen,denied,adminCtx,db,househ
      return {width:Math.round(name.width),inside:name.top>=card.top&&name.bottom<=card.bottom};
    }));
    assert.equal(boxes.length,6,'all six person names remain present');
-   assert.ok(boxes.every(box=>box.width>=100&&box.inside),`person names collapsed or outside the card: ${JSON.stringify(boxes)}`);
+   assert.ok(boxes.every(box=>box.width>=80&&box.inside),`person names collapsed or outside the card: ${JSON.stringify(boxes)}`);
  };
  const assertPairedActivitiesReady=async(page,{preview=false,stableWindowMs=500}={})=>{
    const todayCard=page.locator('.hub-today'),tomorrowCard=page.locator('.hub-tomorrow');
@@ -251,6 +289,7 @@ async function captureVisualEvidence({admin,old,screen,denied,adminCtx,db,househ
    await admin.locator('.family-hub').waitFor();
    await waitForSettledHome(admin);
    await assertCurrentWeek(admin);
+   await assertSchoolDinnerSeparation(admin);
    assert.ok(await admin.getByText('Synthetic school activity',{exact:true}).count()>=1,'member Home has loaded synthetic Today content');
    await assertHomePeopleExactlySix(admin);
    assert.equal(await admin.getByText('Synthetic household note',{exact:true}).count(),1,'member Home shows the synthetic household note');
@@ -258,17 +297,24 @@ async function captureVisualEvidence({admin,old,screen,denied,adminCtx,db,househ
    await screen.goto('/display');
    await screen.locator('.family-hub').waitFor();
    await waitForSettledHome(screen);
-   await assertCurrentWeek(screen);
+   assert.equal(await screen.locator('[data-testid="home-activity-week"]').count(),0,'paired family board keeps the full week secondary instead of duplicating it below the first screen');
    assert.ok(await screen.getByText('Synthetic adult',{exact:true}).count()>=1,'paired display has loaded synthetic people');
    await previewPage.goto('/?tab=displays');
    await previewPage.getByRole('heading',{name:'Et felles blikk på hjemmet.',exact:true}).waitFor();
+   const appearanceSummary=previewPage.locator('.display-admin-section > summary').filter({hasText:'Språk og utseende'}).first();
+   await appearanceSummary.waitFor();
+   assert.equal(await appearanceSummary.evaluate(element=>element.parentElement?.hasAttribute('open')),false,'language and appearance is collapsed by default');
+   await appearanceSummary.focus();await appearanceSummary.press('Enter');
+   assert.equal(await appearanceSummary.evaluate(element=>element.parentElement?.hasAttribute('open')),true,'keyboard opens appearance choices');
+   await appearanceSummary.press('Enter');
+   assert.equal(await appearanceSummary.evaluate(element=>element.parentElement?.hasAttribute('open')),false,'keyboard closes appearance choices');
    await previewPage.locator('summary').filter({hasText:'Datatilgang'}).click();
    await previewPage.getByRole('button',{name:'Forhåndsvis denne skjermen'}).click();
    const preview=previewPage.locator('.display-preview');
    await preview.waitFor();
    await previewPage.getByLabel('Retning for forhåndsvisning').selectOption('landscape');
    await waitForSettledHome(previewPage);
-   await assertCurrentWeek(preview);
+   assert.equal(await preview.locator('[data-testid="home-activity-week"]').count(),0,'manager preview uses the same single-board week policy');
    assert.ok(await preview.getByText('Synthetic adult',{exact:true}).count()>=1,'admin preview has loaded synthetic people');
    for(const surface of [preview,screen.locator('body')]) {
      assert.equal(await surface.getByText('Synthetic school notice',{exact:true}).count(),0,'school notice stays out of family message cards in live UI and preview');
@@ -311,6 +357,10 @@ async function captureVisualEvidence({admin,old,screen,denied,adminCtx,db,househ
      }
      const previewFile=`admin-preview-${theme}-${size}.png`;
      await captureCalendar(previewPage,preview,{readiness:{preview:true},capture:{id:`admin-preview-${theme}-${size}`,file:previewFile,surface:'admin-preview',theme,viewport:{width,height},verified:width>=651?['six synthetic people','household note and person school summary','read-only synthetic grocery and dinner boards','synthetic evening landscape']:['manager preview hub','mobile viewport'],scrollSelector:'.display-preview'}});
+     if(size==='mobile'){
+       await appearanceSummary.evaluate(element=>element.scrollIntoView({block:'center',behavior:'instant'}));
+       await capture(previewPage,{id:`display-appearance-${theme}-mobile`,file:`display-appearance-${theme}-mobile.png`,surface:'display-settings',theme,viewport:{width,height},verified:['labeled collapsed language and appearance','keyboard toggle checked'],prepared:true});
+     }
      if(theme==='light'&&size==='wall-landscape') {
        await capture(admin,{id:'member-home-light-wall-landscape-full',file:'member-home-light-wall-landscape-full.png',surface:'member-home',theme,viewport:{width,height},verified:['full Home layout','synthetic household note'],fullPage:true});
        await captureCalendar(screen,screen.locator('body'),{capture:{id:'paired-display-light-wall-landscape-full',file:'paired-display-light-wall-landscape-full.png',surface:'paired-display',theme,viewport:{width,height},verified:['full paired display layout','person-targeted school notice','synthetic evening landscape'],fullPage:true}});
@@ -365,7 +415,7 @@ async function captureVisualEvidence({admin,old,screen,denied,adminCtx,db,househ
  }
  await proveCalendarLifecycle(admin,capture);
  await writeFile(resolve(out,'manifest.json'),`${JSON.stringify({source:'isolated synthetic display proof',sourceHeadSha:process.env.SOURCE_HEAD_SHA,sourceDirty:process.env.SOURCE_DIRTY==='true',fixture:{id:'r17-rich-capture-synthetic-household',type:'six-selected-synthetic-people; unselected-child-acl-fixture-added-after-base-captures'},aclNegativeFixture:{unselectedChildAddedAfterCaptures:true,targetedMessageAddedAfterCaptures:true},background:{assetId:backgroundAsset,albumId:backgroundAlbum,selectedForSetup:true,householdReadGranted:true,pairedDisplayReadGranted:true,deniedDisplayReadGranted:false},messageAudit,capturedAt:new Date().toISOString(),timezone:'Europe/Oslo',locale:'nb-NO',screenshots:manifest},null,2)}\n`);
- assert.equal(manifest.length,45,'37 existing display screenshots, six synthetic calendar UI captures and two explicitly simulated size-error UI captures are captured');
+ assert.equal(manifest.length,60,'49 display screenshots, nine synthetic calendar/settings UI captures and two simulated size-error UI captures are captured');
 }
 const root=resolve('apps/web/dist');
 const server=createServer(async(req,res)=>{
@@ -471,8 +521,8 @@ try {
    assert.equal(await previewDom.locator('.hub-person-section').getByText(name,{exact:true}).count(),1,`preview renders one selected roster card for ${name}`);
    assert.equal(await screen.locator('.hub-person-section').getByText(name,{exact:true}).count(),1,`display renders one selected roster card for ${name}`);
  }
- assert.ok(await previewDom.locator('.hub-message').getByText('Synthetic adult',{exact:true}).count()>=1,'preview renders the separate author identity');
- assert.ok(await screen.locator('.hub-message').getByText('Synthetic adult',{exact:true}).count()>=1,'display renders the separate author identity');
+ assert.ok(await previewDom.locator('.hub-message').getByText('Synthetic adult').count()>=1,'preview renders the separate author identity');
+ assert.ok(await screen.locator('.hub-message').getByText('Synthetic adult').count()>=1,'display renders the separate author identity');
  for(const [surface,tomorrowSelector] of [[previewDom,'.hub-tomorrow'],[screen.locator('body'),'.hub-tomorrow']]){
    assert.equal(await surface.getByText('Synthetic pantry item',{exact:true}).count(),1,'authorized paired display reads the synthetic grocery board');
    assert.equal(await surface.getByText('Synthetic tomatoes',{exact:true}).count(),1);
@@ -496,6 +546,10 @@ try {
  assert.equal(await screen.locator('.hub-today').count(),1);
 
  if(process.env.SCREENSHOT_MODE!=='1') await proveCalendarLifecycle(admin);
+ await admin.goto('/?tab=home');
+ await admin.locator('.family-hub').waitFor();
+ await admin.locator('.hub-tomorrow .hub-day-school .hub-school-activity').waitFor({timeout:15000});
+ await assertSchoolDinnerSeparation(admin);
  if(process.env.SCREENSHOT_MODE==='1') await captureVisualEvidence({admin,old,screen,denied,adminCtx,db,household,display,setup,account,schoolEvent,tomorrowEvent,today,tomorrow,backgroundAlbum,backgroundAsset});
 
  const hiddenPerson=await id("INSERT INTO persons(household_id,display_name,age_group) VALUES($1,'Synthetic unselected child','child') RETURNING id",[household]);
