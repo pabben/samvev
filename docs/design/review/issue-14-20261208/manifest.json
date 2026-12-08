@@ -1,0 +1,36 @@
+{
+  "baselineSha": "f79271c30a7a5c708f183774275afede8ad765b6",
+  "capturedAt": "2026-12-08T11:26:55+00:00",
+  "fixture": "Playwright intercepts all API calls for a fictional ICS and Home Assistant connection. Schedule saves survive reload in the intercepted API state. No live data.",
+  "browser": "Headless Chromium with mobile and desktop viewport emulation.",
+  "proof": "Run node apps/web/tests/calendar-sync-delay-browser.mjs with BASE_URL set to a local Vite origin. Set CALENDAR_SCREENSHOT_DIR to capture PNGs.",
+  "screenshots": [
+    {
+      "file": "ics-sync-delay-desktop-light.png",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "6acc2fb86ff9c7fc9ce9f5c8e8705bec5c1256162b5c040d1cb37a44a3fc0f6d"
+    },
+    {
+      "file": "ics-sync-delay-mobile-dark.png",
+      "theme": "dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sha256": "b1bfe82803201f6cf01bafbe30e237c2a542b2af88b0245dc9b52309daf582a5"
+    },
+    {
+      "file": "ics-sync-delay-mobile-light.png",
+      "theme": "light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sha256": "a01ce3270515c9c08a9f4f667c8f37b6a319de89a9de3b7834584f883ea2a366"
+    }
+  ]
+}

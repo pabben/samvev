@@ -484,6 +484,8 @@ export const en = {
   calendarGoogleHelpLink: "Google: find your calendar address",
   calendarOutlookHelpLink: "Microsoft: share or publish a calendar",
   calendarSyncInterval: "Check for updates",
+  calendarIcsRefreshDelay: "Changes may arrive later. Google can take hours to update the link.",
+  calendarHomeAssistantRefreshDelay: "Home Assistant’s own refresh interval adds to the delay.",
   calendarInterval5: "Every 5 minutes",
   calendarInterval15: "Every 15 minutes",
   calendarInterval30: "Every 30 minutes",

@@ -485,6 +485,8 @@ export const nb: Record<TranslationKey, string> = {
   calendarGoogleHelpLink: "Google: finn kalenderadressen",
   calendarOutlookHelpLink: "Microsoft: del eller publiser en kalender",
   calendarSyncInterval: "Se etter oppdateringer",
+  calendarIcsRefreshDelay: "Endringer kan komme senere. Google kan bruke flere timer på å oppdatere lenken.",
+  calendarHomeAssistantRefreshDelay: "Home Assistants egen hentefrekvens kommer i tillegg.",
   calendarInterval5: "Hvert 5. minutt",
   calendarInterval15: "Hvert 15. minutt",
   calendarInterval30: "Hvert 30. minutt",
