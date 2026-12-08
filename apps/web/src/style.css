@@ -110,9 +110,14 @@ textarea {
   min-height: 46px;
   transition: border-color 0.15s;
 }
-select option {
+select option,
+select optgroup {
   color: var(--text);
   background-color: var(--card);
+}
+select option:checked {
+  color: var(--on-teal);
+  background-color: var(--teal);
 }
 select:focus-visible {
   border-color: var(--focus);
@@ -305,6 +310,10 @@ details[open] > summary:before {
 }
 .pref-controls select:hover {
   border-color: var(--line);
+}
+/* Keep transparent preference controls opaque while their native list is open. */
+select:open {
+  background-color: var(--card);
 }
 .welcome {
   max-width: 1400px;

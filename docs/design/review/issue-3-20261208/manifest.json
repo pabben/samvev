@@ -1,0 +1,73 @@
+{
+  "baselineSha": "f79271c30a7a5c708f183774275afede8ad765b6",
+  "capturedAt": "2026-12-08T10:08:11+00:00",
+  "fixture": "Signed-in member settings with fictional responses intercepted by Playwright. No live data.",
+  "browser": "Linux headless Chromium with desktop and mobile viewport and OS appearance emulation.",
+  "proof": "With a local Vite server running, set BASE_URL to its loopback origin and run node apps/web/tests/native-select-browser.mjs. Set SELECT_SCREENSHOT_DIR to capture PNGs.",
+  "computedContrast": {
+    "light": {
+      "option": 12.2,
+      "selected": 6.54,
+      "group": 12.2
+    },
+    "dark": {
+      "option": 14.92,
+      "selected": 9.32,
+      "group": 14.92
+    },
+    "system-light": {
+      "option": 12.2,
+      "selected": 6.54,
+      "group": 12.2
+    },
+    "system-dark": {
+      "option": 14.92,
+      "selected": 9.32,
+      "group": 14.92
+    }
+  },
+  "closedControl": "Matches origin/main in all eight cases for height (44 px), border, radius (11 px), padding, background image and native appearance.",
+  "notVerified": "Chrome on Windows native open popup pixels. Screenshots show the closed control.",
+  "screenshots": [
+    {
+      "file": "settings-desktop-dark.png",
+      "surface": "member-settings",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "44ccc7c7aa4067206a3b6b5971c42e453de0c5ef3d3d8037af893cd70011f15b"
+    },
+    {
+      "file": "settings-desktop-light.png",
+      "surface": "member-settings",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "dde1046ff6587225b3b81317eccb4b285f138ff9f7efd99f97b4596553528d99"
+    },
+    {
+      "file": "settings-mobile-dark.png",
+      "surface": "member-settings",
+      "theme": "dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sha256": "e2fd555ef8a746b08bb9c8b418f36cdaf249a021a6d2e289bd8019a0535e9d30"
+    },
+    {
+      "file": "settings-mobile-light.png",
+      "surface": "member-settings",
+      "theme": "light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sha256": "eb362fd98532aa0fbe2b01d13f1e2ad8a090e8f4a36062b7a2b7ae17cc874390"
+    }
+  ]
+}
