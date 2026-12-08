@@ -1,9 +1,9 @@
 {
   "baselineSha": "f79271c30a7a5c708f183774275afede8ad765b6",
-  "capturedAt": "2026-12-08T10:28:01+00:00",
+  "capturedAt": "2026-12-08T10:40:29+00:00",
   "fixture": "Playwright intercepted all API calls. The signed-in member, ICS connection and last successful sync were synthetic. No live calendar or household data.",
   "browser": "Headless Chromium against loopback Vite with desktop and mobile viewport emulation.",
-  "proof": "Each capture asserts that the persisted 10.5 MiB received size and 8 MiB limit, failure timestamp, retained-content advisory and next step are inside the viewport.",
+  "proof": "Each capture asserts that the persisted 10.5 MiB received size and 8 MiB limit, failure timestamp, retained-content advisory and next step are inside the viewport. The summary describes the failed attempt. At 390 px the 44 px interval control fills the row above the next scheduled update, and the longest labels fit the calendar card and window controls. At 1440 px the schedule remains in two columns.",
   "notVerified": "Private owner ICS subscription, physical devices and production.",
   "screenshots": [
     {
@@ -14,7 +14,7 @@
         "width": 1440,
         "height": 900
       },
-      "sha256": "4e2d4132e8ae9bddf7e67152a58da7cfeaa80126a64aaac17ab256789db75f02"
+      "sha256": "1e98a8981e7dbc1202315df2b97370ee7d1ee0ef7fe1459ec1b5a46b6a956384"
     },
     {
       "file": "ics-sync-error-desktop-light.png",
@@ -24,7 +24,7 @@
         "width": 1440,
         "height": 900
       },
-      "sha256": "0a0e61a197eb100ff19aeb6e468ee9d6c62d437f478ce739e9c95e4fa9d1a11e"
+      "sha256": "45a84ffa0a3da0d7f812f4d48e9c32c151db54460be5515109d768d12e49ad26"
     },
     {
       "file": "ics-sync-error-mobile-dark.png",
@@ -34,7 +34,7 @@
         "width": 390,
         "height": 844
       },
-      "sha256": "2cd92d430801695b195f508f2993fd86efca66394daef3b55c4eb101adeb3f16"
+      "sha256": "505425162ce86d3f7b6126f69eb3fe18871c673b16de592038ec976e07f514ca"
     },
     {
       "file": "ics-sync-error-mobile-light.png",
@@ -44,7 +44,7 @@
         "width": 390,
         "height": 844
       },
-      "sha256": "391f51e78857adc3c82ae69a84e99dfbcc155c09f47b6a25a248df8d2ec5456a"
+      "sha256": "6e80fdd7c6041638b8c9de5e7b2e8b9673ba1b03acdf63f63f857378d3fb8a05"
     }
   ]
 }

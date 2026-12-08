@@ -353,6 +353,7 @@ export const nb: Record<TranslationKey, string> = {
   calendarOwnerYou: "Deg",
   calendarOwnerOther: "En annen konto i husstanden",
   calendarSyncChecked: "Kalendersynk er kontrollert – se siste vellykkede oppdatering nedenfor.",
+  calendarLatestSyncFailed: "Siste synkronisering feilet.",
   calendarSyncNotChecked: "Kalendersynk er ikke kontrollert ennå.",
   calendarStaleContent: "Viser innholdet fra siste vellykkede oppdatering. Det kan være utdatert til synkroniseringen lykkes igjen.",
   calendarSourceIdentity: "Valgt konto og tilkobling",

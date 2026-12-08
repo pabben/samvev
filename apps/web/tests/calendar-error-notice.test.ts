@@ -7,7 +7,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 registerHooks({load(url,context,nextLoad){
  return /\.(svg|png|webp)$/.test(url)?{format:'module',source:`export default ${JSON.stringify(url.split('/').at(-1))}`,shortCircuit:true}:nextLoad(url,context);
 }});
-const {CalendarErrorNotice,CalendarConnectionSyncStatus}=await import('../src/calendar-connections');
+const {CalendarErrorNotice,CalendarConnectionSyncStatus,CalendarConnectionSyncSummary}=await import('../src/calendar-connections');
 const {LocaleProvider}=await import('../src/ui');
 const {ApiError}=await import('../src/api');
 const {en}=await import('../src/locales/en');
@@ -104,3 +104,25 @@ function renderSyncStatus(
   zone:'Europe/Oslo',
  })}));
 }
+
+test("connection summary prioritizes a failed attempt over an earlier successful sync", () => {
+ const lastSyncSucceededAt="2026-12-08T09:45:00Z";
+ for(const locale of ['nb','en'] as const){
+  const strings=locale==='nb'?nb:en;
+  const summary=(state:string,lastSuccess:string|null,errorCode:string|null=null)=>renderToStaticMarkup(createElement(LocaleProvider,{
+   locale,children:createElement(CalendarConnectionSyncSummary,{connection:{state,errorCode,lastSyncSucceededAt:lastSuccess}}),
+  }));
+  for(const lastSuccess of [lastSyncSucceededAt,null]){
+   const failed=summary('error',lastSuccess,'CALENDAR_ICS_TOO_LARGE');
+   assert.ok(failed.includes(strings.calendarLatestSyncFailed));
+   assert.ok(!failed.includes(strings.calendarSyncChecked));
+   assert.ok(!failed.includes(strings.calendarSyncNotChecked));
+  }
+  const edited=summary('error',lastSyncSucceededAt,'CALENDAR_ICS_URL_CHANGED');
+  assert.ok(edited.includes(strings.calendarFailed));
+  assert.ok(!edited.includes(strings.calendarLatestSyncFailed));
+  assert.ok(!edited.includes(strings.calendarSyncChecked));
+  assert.ok(summary('connected',lastSyncSucceededAt).includes(strings.calendarSyncChecked));
+  assert.ok(summary('setup',null).includes(strings.calendarSyncNotChecked));
+ }
+});

@@ -352,6 +352,7 @@ export const en = {
   calendarOwnerYou: "You",
   calendarOwnerOther: "Another household account",
   calendarSyncChecked: "Calendar synchronization checked — see last successful update below.",
+  calendarLatestSyncFailed: "The latest sync failed.",
   calendarSyncNotChecked: "Calendar synchronization has not been checked yet.",
   calendarStaleContent: "Showing the last successful content. It may be outdated until synchronization succeeds again.",
   calendarSourceIdentity: "Selected account and connection",
