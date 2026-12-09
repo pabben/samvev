@@ -17,6 +17,7 @@
 .calendar-sync-error-copy{display:grid;gap:6px;min-width:0}
 .calendar-ics-schedule{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--card) 86%,transparent)}
 .calendar-ics-schedule .field{margin:0}.calendar-ics-schedule select{width:100%}.calendar-ics-schedule .field-hint{margin:0}
+.calendar-ics-delay{grid-column:1/-1}
 @media(max-width:480px){
  .calendar-ics-schedule{grid-template-columns:minmax(0,1fr)}
  .calendar-ics-schedule select{min-height:44px}
