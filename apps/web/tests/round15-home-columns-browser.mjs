@@ -9,7 +9,7 @@ import {chromium} from '@playwright/test';
 registerHooks({load(url,context,nextLoad){return url.endsWith('.webp')?{format:'module',source:'export default "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E"',shortCircuit:true}:nextLoad(url,context)}});
 const [{FamilyHub},{LocaleProvider}]=await Promise.all([import('../src/family-hub.tsx'),import('../src/ui.tsx')]);
 const css=(await Promise.all(['../../../packages/design-tokens/tokens.css','../src/style.css','../src/home.css','../src/round9.css'].map(path=>readFile(new URL(path,import.meta.url),'utf8')))).join('\n');
-const out='/workspace/.local/m3/round15/ux-column-component';
+const out=process.env.ROUND15_ARTIFACT_DIR??'/workspace/.local/m3/round15/ux-column-component';
 await mkdir(out,{recursive:true});
 const now=Date.parse('2026-10-28T12:00:00Z');
 const people=Array.from({length:6},(_,i)=>({id:`synthetic-${i}`,displayName:`Synthetic person ${i+1}`}));
@@ -30,14 +30,21 @@ try{
    const focus=[...document.querySelectorAll('.family-hub button')].filter(e=>e.getClientRects().length).map(e=>({label:e.textContent.trim(),height:e.getBoundingClientRect().height}));
    const mobileCards=[...document.querySelectorAll('.hub-home-primary-grid>*')].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return{className:e.className,y:r.y,bottom:r.bottom}});
    const mobileCardGaps=mobileCards.slice(1).map((card,index)=>({before:mobileCards[index].className,after:card.className,gap:card.y-mobileCards[index].bottom}));
-   return{mobileCardGaps,gap:parseFloat(getComputedStyle(document.querySelector('.family-hub')).getPropertyValue('--hub-gap')),width:innerWidth,scrollWidth:document.documentElement.scrollWidth,today:rect('.hub-today'),tomorrow:rect('.hub-tomorrow'),messages:rect('.hub-messages'),people:rect('.hub-person-section'),photo:rect('.hub-home-photos'),focus};
+   const agenda=document.querySelector('.hub-home-agenda');
+   const agendaColumn=agenda?.parentElement;
+   return{mobileCardGaps,agenda:rect('.hub-home-agenda'),gap:agendaColumn?parseFloat(getComputedStyle(agendaColumn).rowGap):null,width:innerWidth,scrollWidth:document.documentElement.scrollWidth,today:rect('.hub-today'),tomorrow:rect('.hub-tomorrow'),messages:rect('.hub-messages'),people:rect('.hub-person-section'),photo:rect('.hub-home-photos'),focus};
   });
   assert.ok(geometry.scrollWidth<=width,`${theme}/${width}: no horizontal overflow`);
-  if(width>640){assert.ok(Math.abs(geometry.messages.y-geometry.tomorrow.bottom-geometry.gap)<1,`${theme}/${width}: messages start directly beneath Tomorrow: ${JSON.stringify(geometry)}`);assert.ok(geometry.messages.y<geometry.today.bottom,`${theme}/${width}: tall Today cannot delay messages`);}
+  if(width>640){
+   // Today and Tomorrow share an agenda row. Messages follow the entire agenda.
+   const agendaBottom=geometry.agenda.bottom;
+   assert.ok(agendaBottom>=Math.max(geometry.today.bottom,geometry.tomorrow.bottom)-1, `${theme}/${width}: the agenda contains both day cards`);
+   assert.ok(Math.abs(geometry.messages.y-agendaBottom-geometry.gap)<1,`${theme}/${width}: messages start one gap below the agenda: ${JSON.stringify(geometry)}`);
+  }
   if(width<=640){assert.ok(geometry.mobileCardGaps.length>=3,`${theme}/${width}: populated mobile fixture has multiple adjacent cards`);for(const cards of geometry.mobileCardGaps)assert.ok(cards.gap>=9.5,`${theme}/${width}: ${cards.before} to ${cards.after} retains at least 10px separation, got ${cards.gap}`);}
   for(const target of geometry.focus)assert.ok(target.height>=43.5,`${theme}/${width}: ${target.label} keeps a 44px target`);
   await page.screenshot({path:`${out}/synthetic-component-${theme}-${width}.png`,fullPage:true});results.push({theme,...geometry});
  }
  await writeFile(`${out}/results.json`,JSON.stringify({kind:'synthetic component geometry only',results},null,2));
- console.log('PASS: six light/dark component cases at 1920/820/390, independent message stacking, mobile card gaps ≥10px, no horizontal overflow, 44px targets.');
+ console.log('PASS: six light/dark component cases at 1920/820/390, messages below the agenda, mobile card gaps ≥10px, no horizontal overflow, 44px targets.');
 }finally{await browser.close()}
