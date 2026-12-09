@@ -848,7 +848,6 @@ export const nb: Record<TranslationKey, string> = {
   hubAllowedContent: "Bare informasjon som er delt direkte med denne skjermen",
   hubEyebrow: "FAMILIEN, SAMLET",
   hubGreeting: "Litt mer sammen.",
-  hubSubtitle: "En rolig oversikt over det som betyr noe i dag.",
   hubToday: "I dag",
   hubTomorrow: "I morgen",
   hubImportant: "Verdt å huske",
