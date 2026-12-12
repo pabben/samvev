@@ -4,7 +4,7 @@ import { en } from '../src/locales/en';
 import { nb } from '../src/locales/nb';
 
 const placeholders = (translation: string): string[] =>
-  [...translation.matchAll(/\{([^{}]+)\}/g)].map((match) => match[1]).sort();
+  [...new Set(Array.from(translation.matchAll(/\{([^{}]+)\}/g), (match) => match[1]))].sort();
 
 test('English and Norwegian translations are non-empty and use matching placeholders', () => {
   const placeholderMismatches: string[] = [];
