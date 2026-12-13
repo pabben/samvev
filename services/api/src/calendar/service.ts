@@ -110,6 +110,20 @@ async function boundedOAuthFetch(input:string|URL|Request,init?:RequestInit):Pro
   const payload=await boundedResponseText(response,PROVIDER_TOKEN_MAX_BYTES);
   return new Response(payload.text,{status:response.status,statusText:response.statusText,headers:response.headers});
 }
+async function withoutUnusedMicrosoftIdToken(response:Response):Promise<Response>{
+  if(!response.ok)return response;
+  const text=await response.text();let body:unknown;
+  try{body=JSON.parse(text);}catch{return new Response(text,{status:response.status,statusText:response.statusText,headers:response.headers});}
+  if(!body||typeof body!=='object'||Array.isArray(body))return new Response(text,{status:response.status,statusText:response.statusText,headers:response.headers});
+  // The `common` authority returns tenant-specific `id_token.iss` values. We do
+  // not consume ID-token claims: account identity is obtained from Microsoft's
+  // trusted UserInfo endpoint with the access token. Remove this optional field
+  // before oauth4webapi validates the OAuth token response, rather than
+  // weakening issuer validation or accepting unvalidated claims.
+  const sanitized={...(body as Record<string,unknown>)};delete sanitized.id_token;
+  const headers=new Headers(response.headers);headers.delete('content-length');
+  return new Response(JSON.stringify(sanitized),{status:response.status,statusText:response.statusText,headers});
+}
 const MICROSOFT_DEVICE_VERIFICATION_URIS=new Set(['https://microsoft.com/devicelogin','https://www.microsoft.com/devicelogin','https://www.microsoft.com/link']);
 function oauthServer(config:ProviderConfig):oauth.AuthorizationServer{return{issuer:config.authorizationEndpoint.split('/oauth2/')[0]!,device_authorization_endpoint:config.deviceAuthorizationEndpoint!,token_endpoint:config.tokenEndpoint};}
 function oauthClient(config:ProviderConfig):oauth.Client{return{client_id:config.clientId,token_endpoint_auth_method:'none'};}
@@ -143,7 +157,7 @@ export class DefaultCalendarTransport implements CalendarTransport{
     const config=providerConfig('microsoft',runtime,'device'),server=oauthServer(config),client=oauthClient(config);let data:oauth.TokenEndpointResponse;
     try{
       const response=await oauth.deviceCodeGrantRequest(server,client,oauth.None(),deviceCode,{[oauth.customFetch]:boundedOAuthFetch});
-      data=await oauth.processDeviceCodeResponse(server,client,response);
+      data=await oauth.processDeviceCodeResponse(server,client,await withoutUnusedMicrosoftIdToken(response));
     }catch(error){
       if(error instanceof oauth.ResponseBodyError){
         if(error.error==='authorization_pending')return{status:'pending'};
@@ -357,7 +371,7 @@ export class CalendarService{
   async stageOAuthCallback(provider:Exclude<CalendarProvider,'ics'>,state:string,code?:string,error?:string){
     const completionToken=opaqueToken(),stateHash=tokenHash(state);
     return transaction(async(client)=>{
-      const found=(await client.query<{id:string;connection_id:string;owner_account_id:string;household_id:string}>(`SELECT s.id,s.connection_id,s.owner_account_id,c.household_id FROM calendar_oauth_sessions s JOIN calendar_connections c ON c.id=s.connection_id WHERE s.state_hash=$1 AND s.consumed_at IS NULL AND s.expires_at>clock_timestamp() AND s.connection_generation=c.sync_generation AND c.provider=$2 AND c.state='awaiting_consent' AND c.disconnected_at IS NULL FOR UPDATE OF s,c`,[stateHash,provider])).rows[0];
+      const found=(await client.query<{id:string;connection_id:string;owner_account_id:string;household_id:string}>(`SELECT s.id,s.connection_id,s.owner_account_id,c.household_id FROM calendar_oauth_sessions s JOIN calendar_connections c ON c.id=s.connection_id WHERE s.state_hash=$1 AND s.flow_kind='web' AND s.consumed_at IS NULL AND s.expires_at>clock_timestamp() AND s.connection_generation=c.sync_generation AND c.provider=$2 AND c.state='awaiting_consent' AND c.disconnected_at IS NULL FOR UPDATE OF s,c`,[stateHash,provider])).rows[0];
       if(!found)throw new DomainError('CONFLICT',409,{reason:'calendar_oauth_state_invalid'});
       if(error||!code){
         await client.query('UPDATE calendar_oauth_sessions SET consumed_at=clock_timestamp(),callback_received_at=clock_timestamp() WHERE id=$1',[found.id]);
