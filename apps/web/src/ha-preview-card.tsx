@@ -1,5 +1,5 @@
 import type { TranslationKey } from './locales/en';
-import { useI18n } from './ui';
+import { Icon, useI18n } from './ui';
 
 export type HomeAssistantPreviewItem = {
   name: string;
@@ -19,7 +19,7 @@ export function HomeAssistantPreviewCard({ items }: { items: HomeAssistantPrevie
   };
   return <div className="home-assistant-preview-card" data-testid="home-assistant-preview-card">
     {items.length ? items.map((item, index) => <article className="display-preview-item" key={`${item.domain}:${item.name}:${index}`}>
-      <strong>{item.name}</strong><small>{t(domainLabel[item.domain])}</small>
+      <strong><Icon name={item.domain==='light'?'light':'home'} size={24}/>{item.name}</strong><small>{t(domainLabel[item.domain])}</small>
       <p role="status">{t(statusLabel[item.stateStatus])}{item.stateStatus === 'current' && item.state ? ` · ${item.state}` : ''}</p>
     </article>) : <p className="field-hint" role="status">{t('homeAssistantStateUnknown')}</p>}
   </div>;

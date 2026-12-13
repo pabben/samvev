@@ -876,6 +876,8 @@ export const en = {
   hubPeople: "Everyone’s day",
   hubPlan: "The day ahead",
   hubBriefs: "A little perspective",
+  hubSchoolHeading: "School and nursery",
+  hubSmartHomeHeading: "Smart home",
   hubMessages: "Around the family table",
   hubNoEvents: "No recorded activities.",
   hubNoPersonal: "Nothing extra to remember.",

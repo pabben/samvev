@@ -1,0 +1,713 @@
+{
+  "now": "2026-11-19T12:00:00.000Z",
+  "results": [
+    {
+      "file": "before-paired-landscape-light.png",
+      "name": "paired-landscape",
+      "width": 1920,
+      "height": 1080,
+      "member": false,
+      "portrait": false,
+      "theme": "light",
+      "today": {
+        "x": 28,
+        "top": 228.546875,
+        "right": 636,
+        "bottom": 417.328125,
+        "width": 608,
+        "height": 188.78125
+      },
+      "tomorrow": {
+        "x": 656,
+        "top": 228.546875,
+        "right": 1264,
+        "bottom": 417.328125,
+        "width": 608,
+        "height": 188.78125
+      },
+      "family": {
+        "x": 1284,
+        "top": 228.546875,
+        "right": 1892,
+        "bottom": 417.328125,
+        "width": 608,
+        "height": 188.78125
+      },
+      "message": {
+        "x": 28,
+        "top": 437.328125,
+        "right": 1264,
+        "bottom": 627.328125,
+        "width": 1236,
+        "height": 190
+      },
+      "photo": {
+        "x": 1284,
+        "top": 437.328125,
+        "right": 1892,
+        "bottom": 627.328125,
+        "width": 608,
+        "height": 190
+      },
+      "school": null,
+      "smart": {
+        "x": 28,
+        "top": 1064,
+        "right": 1892,
+        "bottom": 1170,
+        "width": 1864,
+        "height": 106
+      },
+      "smartText": "",
+      "noteSize": 40,
+      "weatherUnderClock": false,
+      "horizontalOverflow": false,
+      "nav": []
+    },
+    {
+      "file": "before-paired-landscape-dark.png",
+      "name": "paired-landscape",
+      "width": 1920,
+      "height": 1080,
+      "member": false,
+      "portrait": false,
+      "theme": "dark",
+      "today": {
+        "x": 28,
+        "top": 228.546875,
+        "right": 636,
+        "bottom": 417.328125,
+        "width": 608,
+        "height": 188.78125
+      },
+      "tomorrow": {
+        "x": 656,
+        "top": 228.546875,
+        "right": 1264,
+        "bottom": 417.328125,
+        "width": 608,
+        "height": 188.78125
+      },
+      "family": {
+        "x": 1284,
+        "top": 228.546875,
+        "right": 1892,
+        "bottom": 417.328125,
+        "width": 608,
+        "height": 188.78125
+      },
+      "message": {
+        "x": 28,
+        "top": 437.328125,
+        "right": 1264,
+        "bottom": 627.328125,
+        "width": 1236,
+        "height": 190
+      },
+      "photo": {
+        "x": 1284,
+        "top": 437.328125,
+        "right": 1892,
+        "bottom": 627.328125,
+        "width": 608,
+        "height": 190
+      },
+      "school": null,
+      "smart": {
+        "x": 28,
+        "top": 1064,
+        "right": 1892,
+        "bottom": 1170,
+        "width": 1864,
+        "height": 106
+      },
+      "smartText": "",
+      "noteSize": 40,
+      "weatherUnderClock": false,
+      "horizontalOverflow": false,
+      "nav": []
+    },
+    {
+      "file": "before-paired-portrait-light.png",
+      "name": "paired-portrait",
+      "width": 800,
+      "height": 1280,
+      "member": false,
+      "portrait": true,
+      "theme": "light",
+      "today": {
+        "x": 28,
+        "top": 183.1875,
+        "right": 394,
+        "bottom": 521.265625,
+        "width": 366,
+        "height": 338.078125
+      },
+      "tomorrow": {
+        "x": 406,
+        "top": 183.1875,
+        "right": 772,
+        "bottom": 521.265625,
+        "width": 366,
+        "height": 338.078125
+      },
+      "family": {
+        "x": 28,
+        "top": 533.265625,
+        "right": 772,
+        "bottom": 773.796875,
+        "width": 744,
+        "height": 240.53125
+      },
+      "message": {
+        "x": 28,
+        "top": 785.796875,
+        "right": 772,
+        "bottom": 904.421875,
+        "width": 744,
+        "height": 118.625
+      },
+      "photo": {
+        "x": 28,
+        "top": 916.421875,
+        "right": 772,
+        "bottom": 1020.421875,
+        "width": 744,
+        "height": 104
+      },
+      "school": null,
+      "smart": {
+        "x": 28,
+        "top": 1402.8125,
+        "right": 395,
+        "bottom": 1498.8125,
+        "width": 367,
+        "height": 96
+      },
+      "smartText": "",
+      "noteSize": 22,
+      "weatherUnderClock": false,
+      "horizontalOverflow": false,
+      "nav": []
+    },
+    {
+      "file": "before-paired-portrait-dark.png",
+      "name": "paired-portrait",
+      "width": 800,
+      "height": 1280,
+      "member": false,
+      "portrait": true,
+      "theme": "dark",
+      "today": {
+        "x": 28,
+        "top": 183.1875,
+        "right": 394,
+        "bottom": 521.265625,
+        "width": 366,
+        "height": 338.078125
+      },
+      "tomorrow": {
+        "x": 406,
+        "top": 183.1875,
+        "right": 772,
+        "bottom": 521.265625,
+        "width": 366,
+        "height": 338.078125
+      },
+      "family": {
+        "x": 28,
+        "top": 533.265625,
+        "right": 772,
+        "bottom": 773.796875,
+        "width": 744,
+        "height": 240.53125
+      },
+      "message": {
+        "x": 28,
+        "top": 785.796875,
+        "right": 772,
+        "bottom": 904.421875,
+        "width": 744,
+        "height": 118.625
+      },
+      "photo": {
+        "x": 28,
+        "top": 916.421875,
+        "right": 772,
+        "bottom": 1020.421875,
+        "width": 744,
+        "height": 104
+      },
+      "school": null,
+      "smart": {
+        "x": 28,
+        "top": 1402.8125,
+        "right": 395,
+        "bottom": 1498.8125,
+        "width": 367,
+        "height": 96
+      },
+      "smartText": "",
+      "noteSize": 22,
+      "weatherUnderClock": false,
+      "horizontalOverflow": false,
+      "nav": []
+    },
+    {
+      "file": "before-member-desktop-light.png",
+      "name": "member-desktop",
+      "width": 1440,
+      "height": 900,
+      "member": true,
+      "portrait": false,
+      "theme": "light",
+      "today": {
+        "x": 32,
+        "top": 192.46875,
+        "right": 480.578125,
+        "bottom": 628.96875,
+        "width": 448.578125,
+        "height": 436.5
+      },
+      "tomorrow": {
+        "x": 495.703125,
+        "top": 192.46875,
+        "right": 944.28125,
+        "bottom": 628.96875,
+        "width": 448.578125,
+        "height": 436.5
+      },
+      "family": {
+        "x": 959.40625,
+        "top": 192.46875,
+        "right": 1408,
+        "bottom": 628.96875,
+        "width": 448.59375,
+        "height": 436.5
+      },
+      "message": {
+        "x": 32,
+        "top": 644.09375,
+        "right": 1408,
+        "bottom": 858.734375,
+        "width": 1376,
+        "height": 214.640625
+      },
+      "photo": {
+        "x": 32,
+        "top": 873.859375,
+        "right": 248.71875,
+        "bottom": 899.859375,
+        "width": 216.71875,
+        "height": 26
+      },
+      "school": null,
+      "smart": {
+        "x": 32,
+        "top": 1165.28125,
+        "right": 1408,
+        "bottom": 1271.28125,
+        "width": 1376,
+        "height": 106
+      },
+      "smartText": "",
+      "noteSize": 25.456,
+      "weatherUnderClock": false,
+      "horizontalOverflow": false,
+      "nav": [
+        {
+          "label": "Hjem",
+          "box": 44,
+          "flow": "row"
+        },
+        {
+          "label": "Beskjeder",
+          "box": 44,
+          "flow": "row"
+        },
+        {
+          "label": "Kalender",
+          "box": 44,
+          "flow": "row"
+        },
+        {
+          "label": "Familie",
+          "box": 44,
+          "flow": "row"
+        },
+        {
+          "label": "Mer",
+          "box": 44,
+          "flow": "row"
+        }
+      ]
+    },
+    {
+      "file": "before-member-desktop-dark.png",
+      "name": "member-desktop",
+      "width": 1440,
+      "height": 900,
+      "member": true,
+      "portrait": false,
+      "theme": "dark",
+      "today": {
+        "x": 32,
+        "top": 213.96875,
+        "right": 480.578125,
+        "bottom": 650.46875,
+        "width": 448.578125,
+        "height": 436.5
+      },
+      "tomorrow": {
+        "x": 495.703125,
+        "top": 213.96875,
+        "right": 944.28125,
+        "bottom": 650.46875,
+        "width": 448.578125,
+        "height": 436.5
+      },
+      "family": {
+        "x": 959.40625,
+        "top": 213.96875,
+        "right": 1408,
+        "bottom": 650.46875,
+        "width": 448.59375,
+        "height": 436.5
+      },
+      "message": {
+        "x": 32,
+        "top": 665.59375,
+        "right": 1408,
+        "bottom": 880.234375,
+        "width": 1376,
+        "height": 214.640625
+      },
+      "photo": {
+        "x": 32,
+        "top": 895.359375,
+        "right": 248.71875,
+        "bottom": 921.359375,
+        "width": 216.71875,
+        "height": 26
+      },
+      "school": null,
+      "smart": {
+        "x": 32,
+        "top": 1186.78125,
+        "right": 1408,
+        "bottom": 1292.78125,
+        "width": 1376,
+        "height": 106
+      },
+      "smartText": "",
+      "noteSize": 25.456,
+      "weatherUnderClock": false,
+      "horizontalOverflow": false,
+      "nav": [
+        {
+          "label": "Hjem",
+          "box": 44,
+          "flow": "row"
+        },
+        {
+          "label": "Beskjeder",
+          "box": 44,
+          "flow": "row"
+        },
+        {
+          "label": "Kalender",
+          "box": 44,
+          "flow": "row"
+        },
+        {
+          "label": "Familie",
+          "box": 44,
+          "flow": "row"
+        },
+        {
+          "label": "Mer",
+          "box": 44,
+          "flow": "row"
+        }
+      ]
+    },
+    {
+      "file": "before-member-mobile-light.png",
+      "name": "member-mobile",
+      "width": 390,
+      "height": 844,
+      "member": true,
+      "portrait": false,
+      "theme": "light",
+      "today": {
+        "x": 16,
+        "top": 135.75,
+        "right": 374,
+        "bottom": 645.75,
+        "width": 358,
+        "height": 510
+      },
+      "tomorrow": {
+        "x": 16,
+        "top": 655.75,
+        "right": 374,
+        "bottom": 915.71875,
+        "width": 358,
+        "height": 259.96875
+      },
+      "family": null,
+      "message": {
+        "x": 16,
+        "top": 925.71875,
+        "right": 374,
+        "bottom": 1105.34375,
+        "width": 358,
+        "height": 179.625
+      },
+      "photo": {
+        "x": 16,
+        "top": 1505.515625,
+        "right": 374,
+        "bottom": 1719.75,
+        "width": 358,
+        "height": 214.234375
+      },
+      "school": null,
+      "smart": {
+        "x": 16,
+        "top": 1408.734375,
+        "right": 374,
+        "bottom": 1495.515625,
+        "width": 358,
+        "height": 86.78125
+      },
+      "smartText": "",
+      "noteSize": 21,
+      "weatherUnderClock": false,
+      "horizontalOverflow": false,
+      "nav": [
+        {
+          "label": "Hjem",
+          "box": 58,
+          "flow": "column"
+        },
+        {
+          "label": "Beskjeder",
+          "box": 58,
+          "flow": "column"
+        },
+        {
+          "label": "Kalender",
+          "box": 58,
+          "flow": "column"
+        },
+        {
+          "label": "Familie",
+          "box": 58,
+          "flow": "column"
+        },
+        {
+          "label": "Mer",
+          "box": 58,
+          "flow": "column"
+        }
+      ]
+    },
+    {
+      "file": "before-member-mobile-dark.png",
+      "name": "member-mobile",
+      "width": 390,
+      "height": 844,
+      "member": true,
+      "portrait": false,
+      "theme": "dark",
+      "today": {
+        "x": 16,
+        "top": 135.75,
+        "right": 374,
+        "bottom": 645.75,
+        "width": 358,
+        "height": 510
+      },
+      "tomorrow": {
+        "x": 16,
+        "top": 655.75,
+        "right": 374,
+        "bottom": 915.71875,
+        "width": 358,
+        "height": 259.96875
+      },
+      "family": null,
+      "message": {
+        "x": 16,
+        "top": 925.71875,
+        "right": 374,
+        "bottom": 1105.34375,
+        "width": 358,
+        "height": 179.625
+      },
+      "photo": {
+        "x": 16,
+        "top": 1505.515625,
+        "right": 374,
+        "bottom": 1719.75,
+        "width": 358,
+        "height": 214.234375
+      },
+      "school": null,
+      "smart": {
+        "x": 16,
+        "top": 1408.734375,
+        "right": 374,
+        "bottom": 1495.515625,
+        "width": 358,
+        "height": 86.78125
+      },
+      "smartText": "",
+      "noteSize": 21,
+      "weatherUnderClock": false,
+      "horizontalOverflow": false,
+      "nav": [
+        {
+          "label": "Hjem",
+          "box": 58,
+          "flow": "column"
+        },
+        {
+          "label": "Beskjeder",
+          "box": 58,
+          "flow": "column"
+        },
+        {
+          "label": "Kalender",
+          "box": 58,
+          "flow": "column"
+        },
+        {
+          "label": "Familie",
+          "box": 58,
+          "flow": "column"
+        },
+        {
+          "label": "Mer",
+          "box": 58,
+          "flow": "column"
+        }
+      ]
+    },
+    {
+      "file": "before-paired-sparse-light.png",
+      "name": "paired-sparse",
+      "width": 1920,
+      "height": 1080,
+      "member": false,
+      "portrait": false,
+      "sparse": true,
+      "theme": "light",
+      "today": {
+        "x": 28,
+        "top": 228.546875,
+        "right": 636,
+        "bottom": 854,
+        "width": 608,
+        "height": 625.453125
+      },
+      "tomorrow": {
+        "x": 656,
+        "top": 228.546875,
+        "right": 1264,
+        "bottom": 854,
+        "width": 608,
+        "height": 625.453125
+      },
+      "family": {
+        "x": 1284,
+        "top": 228.546875,
+        "right": 1892,
+        "bottom": 854,
+        "width": 608,
+        "height": 625.453125
+      },
+      "message": {
+        "x": 28,
+        "top": 874,
+        "right": 1264,
+        "bottom": 1064,
+        "width": 1236,
+        "height": 190
+      },
+      "photo": {
+        "x": 1284,
+        "top": 874,
+        "right": 1892,
+        "bottom": 1064,
+        "width": 608,
+        "height": 190
+      },
+      "school": null,
+      "smart": null,
+      "smartText": "",
+      "noteSize": 40,
+      "weatherUnderClock": false,
+      "horizontalOverflow": false,
+      "nav": []
+    },
+    {
+      "file": "before-paired-sparse-dark.png",
+      "name": "paired-sparse",
+      "width": 1920,
+      "height": 1080,
+      "member": false,
+      "portrait": false,
+      "sparse": true,
+      "theme": "dark",
+      "today": {
+        "x": 28,
+        "top": 228.546875,
+        "right": 636,
+        "bottom": 854,
+        "width": 608,
+        "height": 625.453125
+      },
+      "tomorrow": {
+        "x": 656,
+        "top": 228.546875,
+        "right": 1264,
+        "bottom": 854,
+        "width": 608,
+        "height": 625.453125
+      },
+      "family": {
+        "x": 1284,
+        "top": 228.546875,
+        "right": 1892,
+        "bottom": 854,
+        "width": 608,
+        "height": 625.453125
+      },
+      "message": {
+        "x": 28,
+        "top": 874,
+        "right": 1264,
+        "bottom": 1064,
+        "width": 1236,
+        "height": 190
+      },
+      "photo": {
+        "x": 1284,
+        "top": 874,
+        "right": 1892,
+        "bottom": 1064,
+        "width": 608,
+        "height": 190
+      },
+      "school": null,
+      "smart": null,
+      "smartText": "",
+      "noteSize": 40,
+      "weatherUnderClock": false,
+      "horizontalOverflow": false,
+      "nav": []
+    }
+  ]
+}

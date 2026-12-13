@@ -96,8 +96,11 @@ export function FamilyHub({people,items,messages,zone,householdName,householdId,
     provenance,setProvenance:(id,open)=>setProvenance(previous=>previous[id]===open?previous:{...previous,[id]:open}),
     rememberProvenanceFocus:(id,node)=>{provenanceFocus.current={id,node};},
   };
+  const prospect=!display||displaySections?.today!==false||displaySections?.tomorrow!==false;
+  const weather=displaySections?.environment!==false?active.find(item=>item.metadata.category==='weather'):undefined;
+  const homeObservations=displaySections?.environment!==false?active.filter(item=>item.kind==='observation'&&item.metadata.category==='home'&&!item.metadata.temperature):[];
   const important=importantItems(active);
-  const briefs=active.filter(i=>['summary','list','observation'].includes(i.kind)&&!i.metadata.temperature&&!important.includes(i));
+  const briefs=active.filter(i=>['summary','list','observation'].includes(i.kind)&&!i.metadata.temperature&&i.metadata.category!=='weather'&&!homeObservations.includes(i)&&!important.includes(i));
   const previewLimit=importantPreviewLimit({dark,compact,lowHeight});
   const compose=display?undefined:onCompose;
   const companion=briefs.find(item=>item.kind==='observation')??briefs[0];
@@ -126,7 +129,7 @@ export function FamilyHub({people,items,messages,zone,householdName,householdId,
     const date=dayKey(now,zone,offset);
     // All-day items lead the day without a time label (screen readers still hear it).
     const events=dayEvents(dayItems,now,zone,offset,true).sort((a,b)=>Number(Boolean(b.metadata.allDay))-Number(Boolean(a.metadata.allDay)));
-    const school=board&&display&&displaySections?.people!==false&&people.length?[]:groupedSchool.filter(activity=>activity.date===date);
+    const school=prospect?[]:groupedSchool.filter(activity=>activity.date===date);
     const dinner=currentWeekDinners.find(activity=>activity.localDate===date&&activity.title);
     // A short landscape display reserves a complete low row for the note and
     // photo. Keep three agenda entries here; the collection opens every event.
@@ -181,37 +184,28 @@ export function FamilyHub({people,items,messages,zone,householdName,householdId,
   }
   if(display&&homePhoto)orderedSections.push(<div key="display-photo" className="hub-display-photo">{homePhoto}</div>);
   const weekCard=!displaySnapshot&&(displaySections?.week!==false||display&&(displaySections?.today!==false||displaySections?.tomorrow!==false))?<HouseholdActivityWeek key={`${display?'display':'member'}:${householdId??'display'}`} householdId={householdId} localDate={localDate} zone={zone} now={now} people={people} display={display} householdBoardsReadableDinners={!display||displayDinnersReadable} showWeekCard={displaySections?.week!==false} showNextActivity={displaySections?.next!==false} onCurrentWeekDinners={updateWeekDinners}/>:null;
-  return <HubDetails.Provider value={detailAccess}><div ref={hubRoot} tabIndex={-1} data-person-count={people.length} className={`family-hub ${display?'hub-display':'hub-member'} ${board?'hub-board':''} ${board&&compact?'hub-board-portrait':''} ${displayCompactPeople?'hub-display-compact-people':''} ${dark?'hub-dark':'hub-light'} ${compact?'hub-compact':'hub-wide'} ${lowHeight?'hub-low-height':''} ${companion?'hub-has-companion':''} ${people.length>4?'hub-larger-family':''} ${minCardWidth>144?'hub-long-names':''}`} data-testid="family-hub">
+  return <HubDetails.Provider value={detailAccess}><div ref={hubRoot} tabIndex={-1} data-person-count={people.length} className={`family-hub ${prospect?'hub-prospect':''} ${display?'hub-display':'hub-member'} ${board?'hub-board':''} ${board&&compact?'hub-board-portrait':''} ${displayCompactPeople?'hub-display-compact-people':''} ${dark?'hub-dark':'hub-light'} ${compact?'hub-compact':'hub-wide'} ${lowHeight?'hub-low-height':''} ${companion?'hub-has-companion':''} ${people.length>4?'hub-larger-family':''} ${minCardWidth>144?'hub-long-names':''}`} data-testid="family-hub">
     <section className="hub-hero">
       <div className="hub-hero-copy"><p className="hub-household">{householdName}</p><h1>{greeting}</h1></div>
-      <div className="hub-hero-clock"><span>{formatDate(now,locale,zone,{weekday:'long',day:'numeric',month:'long'})}</span><strong>{formatDate(now,locale,zone,{hour:'2-digit',minute:'2-digit'})}</strong>{connection&&<span className={`connection-pill ${connection===t('live')?'hub-live-status':''}`} role="status"><span className="live-dot"/>{connection}</span>}</div>
+      <div className="hub-hero-clock"><span>{formatDate(now,locale,zone,{weekday:'long',day:'numeric',month:'long'})}</span><strong>{formatDate(now,locale,zone,{hour:'2-digit',minute:'2-digit'})}</strong>{weather&&<span className="hub-weather" data-item-id={weather.id} lang={weather.contentLocale??''}><Icon name="weather" size={20}/>{weather.title}</span>}{connection&&<span className={`connection-pill ${connection===t('live')?'hub-live-status':''}`} role="status"><span className="live-dot"/>{connection}</span>}</div>
       {compose&&!mobile&&<button className="button hub-compose" onClick={compose}><Icon name="plus"/>{t('newMessage')}</button>}
     </section>
-    {!display?<>
-      {mobile?<>
-        <div className="hub-home-primary-grid hub-home-mobile">{orderedSections}<div className="hub-home-smart">{displaySections?.environment!==false&&<HomeEnvironment now={now} waste={[]} temperatures={temperatureItems(active)} zone={zone} onWaste={trigger=>detailAccess.open({kind:"collection",id:"waste"},trigger)}/ >}{homeSmartHome}</div></div>
-        <div className="hub-home-secondary-grid">{homePhoto}</div>
-        {people.length>0&&displaySections?.people!==false&&<nav className="hub-identities" aria-label={t('hubFamilyHeading')}>{people.map((p,i)=>{const birthday=currentBirthdays.find(item=>item.personId===p.id);return <button key={p.id} type="button" data-person-id={p.id} data-hub-detail={p.id} data-hub-detail-kind="person" aria-label={t('hubPersonDetails',{name:p.displayName})} onClick={event=>detailAccess.open({kind:'person',id:p.id},event.currentTarget)}><Avatar name={p.displayName} index={i} personId={p.id} colorToken={p.colorToken} avatarKey={p.avatarKey} photo={p.photo}/><strong>{p.displayName}</strong>{birthday&&<span className="hub-person-birthday" data-review-private="birthday-badge">🎂 {t(birthday.due==='today'?'hubBirthdayToday':'hubBirthdayTomorrow')}</span>}</button>})}</nav>}
-      </>:<>
-        <div className="hub-home-board">
-          <div className="hub-home-left-column">
-            <div className="hub-home-agenda">
-              <div className="hub-home-column hub-home-today">{sections.today}</div>
-              <div className="hub-home-column hub-home-tomorrow">{sections.tomorrow}</div>
-            </div>
-            {sections.messages}
-          </div>
-          {(sections.people||homePhoto)&&<div className="hub-home-right-column">
-            {sections.people&&<div className="hub-home-column hub-home-people">{sections.people}</div>}
-            {homePhoto&&<div className="hub-home-photo-column">{homePhoto}</div>}
-          </div>}
-          <div className="hub-home-column hub-home-services"><div className="hub-home-smart">{displaySections?.environment!==false&&<HomeEnvironment now={now} waste={[]} temperatures={temperatureItems(active)} zone={zone} onWaste={trigger=>detailAccess.open({kind:"collection",id:"waste"},trigger)}/ >}{homeSmartHome}</div>{sections.support}</div>
-          <div className="hub-home-modules">{homeModules}</div>
+    {prospect?<>
+      <div className="hub-prospect-grid">
+        <div className="hub-prospect-primary">
+          {displaySections?.today!==false&&sections.today}
+          {displaySections?.tomorrow!==false&&sections.tomorrow}
+          {currentSchool.length>0&&<section className="hub-school hub-panel" data-hub-scope="school"><PanelTitle icon="school" title={t('hubSchoolHeading')}/><div className="hub-school-list">{currentSchool.map(activity=><SchoolActivityCard key={activity.id} activity={activity} people={people} now={now} zone={zone} dateLabel={t(activity.date===today?'hubToday':'hubTomorrow')}/>)}</div></section>}
+          <section className="hub-smart-home hub-panel" aria-label={t('hubSmartHomeHeading')}><PanelTitle icon="home" title={t('hubSmartHomeHeading')}/><div className="hub-smart-content">{displaySections?.environment!==false&&<HomeEnvironment now={now} waste={[]} temperatures={temperatureItems(active)} zone={zone} onWaste={trigger=>detailAccess.open({kind:'collection',id:'waste'},trigger)}/>}{homeSmartHome}{homeObservations.map(item=><article className="hub-home-observation" key={item.id} data-item-id={item.id}><Icon name={['light','lock','temperature'].includes(item.metadata.icon??'')?item.metadata.icon!:'home'} size={24}/><div><ItemTitle item={item} people={people} zone={zone} display={display}/>{item.body&&<p lang={item.contentLocale??''}>{item.body}</p>}<Provenance item={item} zone={zone} display={display}/></div></article>)}</div></section>
         </div>
-        {important.length>0&&sections.important}
-      </>}
-      {mobile&&<div className="hub-home-modules">{homeModules}</div>}
-    </>:<><div className="hub-grid">{orderedSections}</div>{homeModules}{displaySections?.environment!==false&&<HomeEnvironment now={now} waste={[]} temperatures={temperatureItems(active)} zone={zone} onWaste={trigger=>detailAccess.open({kind:"collection",id:"waste"},trigger)}/>}</>}
+        {((displaySections?.messages!==false&&liveMessages.length>0)||homePhoto)&&<div className="hub-prospect-secondary">{displaySections?.messages!==false&&sections.messages}{homePhoto&&<div className="hub-prospect-photo hub-display-photo">{homePhoto}</div>}</div>}
+        {mobile&&compose&&<section className="hub-quick-actions" aria-label={t('hubQuickActions')}><button className="button" onClick={compose}><Icon name="message"/>{t('newMessage')}</button></section>}
+        {important.length>0&&displaySections?.important!==false&&sections.important}
+        {displaySections?.support!==false&&sections.support}
+        {displaySections?.people!==false&&people.length>0&&<section className="hub-family-footer" aria-labelledby="hub-family-footer-title"><h2 id="hub-family-footer-title">{t('hubFamilyHeading')}</h2><nav className="hub-identities" aria-label={t('hubFamilyHeading')}>{people.map((person,index)=>{const birthday=currentBirthdays.find(item=>item.personId===person.id);return <button key={person.id} type="button" className="hub-person-identity" data-person-id={person.id} data-hub-detail={person.id} data-hub-detail-kind="person" aria-label={t('hubPersonDetails',{name:person.displayName})} onClick={event=>detailAccess.open({kind:'person',id:person.id},event.currentTarget)}><Avatar name={person.displayName} index={index} personId={person.id} colorToken={person.colorToken} avatarKey={person.avatarKey} photo={person.photo}/><strong>{person.displayName}</strong>{birthday&&<span className="hub-person-birthday" data-review-private="birthday-badge">🎂 {t(birthday.due==='today'?'hubBirthdayToday':'hubBirthdayTomorrow')}</span>}</button>})}</nav></section>}
+      </div>
+      {homeModules&&<div className="hub-home-modules">{homeModules}</div>}
+    </>:<div className="hub-grid">{orderedSections}</div>}
     {!display&&!mobile&&weekCard&&<div className="hub-home-week hub-member-week-outside" data-testid="home-week-column">{weekCard}</div>}
     {(display||mobile)&&weekCard&&<div className={display?'hub-display-week-outside':'hub-member-week-outside'}>{weekCard}</div>}
     {detail&&createPortal(<Dialog className={detail.kind==='person'?'hub-person-drawer':'hub-item-dialog'} title={detail.kind==='item'?detail.item.title:detail.kind==='person'?detail.person.displayName:detail.kind==='message'?t('hubMessageFrom',{name:detail.message.authorName}):collectionTitle(detail.id)} titleLang={detail.kind==='item'?detail.item.contentLocale??'':undefined} onClose={closeDetail}>

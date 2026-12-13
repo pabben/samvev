@@ -877,6 +877,8 @@ export const nb: Record<TranslationKey, string> = {
   hubPeople: "Alles hverdag",
   hubPlan: "Dagens plan",
   hubBriefs: "Litt mer oversikt",
+  hubSchoolHeading: "Skole og barnehage",
+  hubSmartHomeHeading: "Smarthjem",
   hubMessages: "Rundt familiebordet",
   hubNoEvents: "Ingen registrerte aktiviteter.",
   hubNoPersonal: "Ingenting ekstra å huske.",
