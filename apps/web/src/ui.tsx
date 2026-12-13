@@ -103,6 +103,7 @@ export function usePreferences(storageKey = "samvev.preferences") {
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
     home: <><path d="m3 11 9-8 9 8M5 9v12h14V9M9 21v-7h6v7" /></>,
+    document: <><path d="M5 2h10l4 4v16H5zM14 2v5h5M8 12h8M8 16h8"/></>,
     calendar: <><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18"/></>,
     bell: <><path d="M5 17h14l-2-4V9a5 5 0 0 0-10 0v4l-2 4ZM10 21h4"/></>,
     list: <><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></>,

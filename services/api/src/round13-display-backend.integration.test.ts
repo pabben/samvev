@@ -97,9 +97,9 @@ before(async()=>{
 });
 after(async()=>{await app.close();await pool.end();});
 
-test('migration and APIs allow fourteen ordered cards including new_message while action reads stay default-deny',async()=>{
+test('migration and APIs allow fifteen ordered cards including plans while action reads stay default-deny',async()=>{
   const setup=(await pool.query<{cards:string[];card_order:string[]}>('SELECT cards,card_order FROM display_setups WHERE id=$1',[setupId])).rows[0]!;
-  assert.equal(setup.cards.length,14);assert.equal(setup.cards.includes('new_message'),true);assert.equal(setup.card_order.length,14);
+  assert.equal(setup.cards.length,15);assert.equal(setup.cards.includes('new_message'),true);assert.equal(setup.cards.includes('plans'),true);assert.equal(setup.card_order.length,15);
   const policy=await app.inject({method:'GET',url:`/api/v1/households/${householdId}/displays/${displayId}/action-policy`,headers:adminHeaders()});assert.equal(policy.statusCode,200,policy.body);assert.equal(policy.json().revision,1);assert.equal(policy.json().messageCreate,false);assert.deepEqual(policy.json().personIds,[]);assert.deepEqual(policy.json().displayIds,[]);
   const projection=async(cookieHeader:string)=>app.inject({method:'GET',url:'/api/v1/display/projection',headers:{cookie:cookieHeader}});
   const ordinaryMessage=(await pool.query<{id:string}>(`INSERT INTO messages(household_id,author_membership_id,body,importance,audience_household,publish_at,expires_at,state,idempotency_key,published_at)

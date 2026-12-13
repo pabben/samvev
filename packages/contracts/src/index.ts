@@ -188,6 +188,17 @@ export const dinnerOptionCreateSchema = z.object({ title: z.string().trim().min(
 export const dinnerOptionUpdateSchema = z.object({ title: z.string().trim().min(1).max(80).optional(), emoji: z.string().trim().min(1).max(16).optional(), expectedRevision: z.number().int().positive(), requestKey: boardRequestKey }).strict().refine((value)=>value.title!==undefined||value.emoji!==undefined,'dinner_option_change_required');
 export const dinnerAssignmentSchema = z.object({ optionId: uuidSchema.nullable(), expectedRevision: z.number().int().nonnegative(), requestKey: boardRequestKey }).strict();
 export const displayBoardReadGrantSchema = z.object({ expectedRevision: z.number().int().positive(), groceryRead: z.boolean(), dinnerRead: z.boolean() }).strict();
+export const displayPlanGrantSchema = z.object({
+  expectedRevision: z.number().int().positive(), summaryRead: z.boolean(), originalRead: z.boolean()
+}).strict().refine((value)=>!value.originalRead||value.summaryRead,{path:['originalRead'],message:'plan_original_requires_summary'});
+export const planUploadCredentialCreateSchema=z.object({name:nameSchema}).strict();
+export const planUploadCredentialRevokeSchema=z.object({expectedRevision:z.number().int().positive()}).strict();
+export const planKindCreateSchema=z.object({key:z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9_-]{0,39}$/),nameNb:nameSchema,nameEn:nameSchema,retentionMonths:z.number().int().min(1).max(120).nullable()}).strict();
+export const planKindUpdateSchema=planKindCreateSchema.omit({key:true}).extend({expectedRevision:z.number().int().positive()}).strict();
+export const planDeleteSchema=z.object({expectedRevision:z.number().int().positive()}).strict();
+export type DisplayPlanGrant=z.infer<typeof displayPlanGrantSchema>;
+export type PlanKindCreate=z.infer<typeof planKindCreateSchema>;
+export type PlanKindUpdate=z.infer<typeof planKindUpdateSchema>;
 
 export const pairingStartSchema = z.object({ verifierHash: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 export const pairingApproveSchema = z.object({
@@ -208,7 +219,7 @@ export const displayUpdateSchema = z.object({
 }).strict().refine((value) => Object.keys(value).length > 0)
   .refine((value)=>!(value.birthdayMode!==undefined&&value.birthdayPersonIds!==undefined),'conflicting_birthday_policy');
 
-export const displaySetupCards = ['household_messages','new_message','family_layout','external_items','worth_remembering','today','tomorrow','people','week','next','groceries','dinners','photos','home_assistant'] as const;
+export const displaySetupCards = ['household_messages','new_message','family_layout','external_items','worth_remembering','today','tomorrow','people','week','next','groceries','dinners','photos','home_assistant','plans'] as const;
 const displaySetupCardSchema = z.enum(displaySetupCards);
 const displaySetupCardListSchema = z.array(displaySetupCardSchema).max(displaySetupCards.length)
   .refine((value) => new Set(value).size === value.length, 'duplicate_display_setup_card');

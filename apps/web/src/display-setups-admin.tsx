@@ -1,3 +1,5 @@
+import { DisplayPlanCard } from "./plan-presentation";
+import { PlanDisplayGrant } from "./plan-display-grant";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import type { Card, Display, Membership, Person, Projection } from "./types";
@@ -18,9 +20,9 @@ import { homeWeekEnd, homeWeekStart, mergeTimelineEntries, timelineDayHistoryVis
 import { applyDisplayReviewWrites, calendarEmptyMessage, displayActionHasMessageRecipients, displayCalendarSourceUpdate, displayFamilyCardPlan, displayFamilyContentVisible, displayPresentationOnlyChange, displayPreviewContentVisible, displayReadinessCard, displayReviewAccessPlan, displayReviewCanApply, displayReviewCardChange, displaySecondaryCalendarItems, displaySecondaryCardVisible, displaySetupPeopleSelection, savePrivateDisplaySetupDraft } from "./display-admin-presentation";
 import type { DisplayActionPolicy } from "./display-admin-presentation";
 
-const CARD_IDS = ["household_messages", "new_message", "family_layout", "external_items", "worth_remembering", "today", "tomorrow", "people", "week", "next", "groceries", "dinners", "photos", "home_assistant"] as const;
+const CARD_IDS = ["household_messages", "new_message", "family_layout", "external_items", "worth_remembering", "today", "tomorrow", "people", "week", "next", "groceries", "dinners", "photos", "home_assistant", "plans"] as const;
 type CardId = typeof CARD_IDS[number];
-const PREVIEW_CARD_LABEL_KEYS = { household_messages: "messages", new_message: "newMessage", family_layout: "familyLayout", external_items: "externalItems", worth_remembering: "hubImportant", today: "hubToday", tomorrow: "hubTomorrow", people: "people", week: "week", next: "next", groceries: "boardGroceries", dinners: "boardDinners", photos: "mediaPhotosTitle", home_assistant: "homeAssistantControlsTitle" } as const satisfies Record<CardId, string>;
+const PREVIEW_CARD_LABEL_KEYS = { household_messages: "messages", new_message: "newMessage", family_layout: "familyLayout", external_items: "externalItems", worth_remembering: "hubImportant", today: "hubToday", tomorrow: "hubTomorrow", people: "people", week: "week", next: "next", groceries: "boardGroceries", dinners: "boardDinners", photos: "mediaPhotosTitle", home_assistant: "homeAssistantControlsTitle", plans: "plans" } as const satisfies Record<CardId, string>;
 type Setup = {
   id: string; name: string; revision: number; cards: CardId[]; cardOrder: CardId[];
   familyLayoutEnabled: boolean; allSources: boolean; allSensors: boolean;
@@ -45,11 +47,11 @@ const emptyDraft = (locale: "en" | "nb"): Draft => ({ name: "", cards: ["family_
 function asDraft(setup: Setup): Draft { return { name: setup.name, cards: [...setup.cards], cardOrder: [...setup.cardOrder], familyLayoutEnabled: setup.familyLayoutEnabled, allSources: setup.allSources, allSensors: setup.allSensors, personIds: [...setup.personIds], sourceIds: [...setup.sourceIds], calendarSourceIds: [...setup.calendarSourceIds], sensorIds: [...setup.sensorIds], albumIds: [...setup.albumIds], backgroundId: setup.backgroundId, locale: setup.locale, theme: setup.theme }; }
 function toggle<T extends string>(items: T[], id: T, checked: boolean): T[] { return checked ? [...new Set([...items, id])] : items.filter(item => item !== id); }
 
-export function ReadonlyPreview(props: { result: Preview; displayName: string; orientation: "portrait" | "landscape" }) {
-  return <LocaleProvider locale={props.result.display.locale}><ReadonlyPreviewBody result={props.result} displayName={props.displayName} orientation={props.orientation}/></LocaleProvider>;
+export function ReadonlyPreview(props: { result: Preview; displayName: string; householdId?:string; orientation: "portrait" | "landscape" }) {
+  return <LocaleProvider locale={props.result.display.locale}><ReadonlyPreviewBody result={props.result} displayName={props.displayName} householdId={props.householdId} orientation={props.orientation}/></LocaleProvider>;
 }
 
-function ReadonlyPreviewBody({ result, displayName, orientation }: { result: Preview; displayName: string; orientation: "portrait" | "landscape" }) {
+function ReadonlyPreviewBody({ result, displayName, householdId, orientation }: { result: Preview; displayName: string; householdId?:string; orientation: "portrait" | "landscape" }) {
   const { t } = useI18n();
   const people = [...new Map([...(result.familyLayout?.people ?? []), ...(result.hub?.people ?? [])].map(person => [person.id, person])).values()];
   const items = result.hub?.items ?? [];
@@ -98,9 +100,16 @@ function ReadonlyPreviewBody({ result, displayName, orientation }: { result: Pre
         else if (card === "groceries") content = <DisplayBoardPreviewCard kind="groceries" readable={board?.readable?.groceries===true} groceries={(board?.groceries??[]).map(item=>({...item,revision:item.revision??0}))} localDate={today} weekStart={homeWeekStart(today)}/>;
         else if (card === "dinners") { if (!board?.readable?.dinners && result.setup.cards.includes("groceries")) return null; content = <DisplayBoardPreviewCard kind="dinners" readable={board?.readable?.dinners===true} dinners={(board?.dinners??[]).map(item=>({...item,emoji:item.emoji??null,revision:item.revision??0,cleared:item.cleared??false}))} localDate={today} weekStart={homeWeekStart(today)}/>; }
         else if (card === "photos") { if (familySelected) return null; content = <DisplayMediaPlayback displayId={result.display.id} snapshot={result.media} readOnly/>; }
+        else if (card === "plans") {
+          const plans=result.plans;
+          if(result.display.privacyMode||!plans?.items.length)return null;
+          content=<DisplayPlanCard plans={plans} originalUrl={householdId&&plans.originalsAllowed
+            ?plan=>plan.originalUrl
+            :undefined}/>;
+        }
         else if (card === "home_assistant") content = <HomeAssistantPreviewCard items={result.homeAssistantPreview?.items ?? []}/>;
         if (!displayPreviewContentVisible(content)) return null;
-        return <article className={`display-preview-card display-preview-${card}`} key={card} style={{ order: index + 1 }}>{!["family_layout", "week", "next", "groceries", "dinners"].includes(card) && <h4>{t(PREVIEW_CARD_LABEL_KEYS[card] as never)}</h4>}{content}</article>;
+        return <article className={`display-preview-card display-preview-${card}`} key={card} style={{ order: index + 1 }}>{!["family_layout", "week", "next", "groceries", "dinners", "plans"].includes(card) && <h4>{t(PREVIEW_CARD_LABEL_KEYS[card] as never)}</h4>}{content}</article>;
       })}
       </div>
     </div>
@@ -370,7 +379,7 @@ export function DisplaySetupsAdmin({ householdId, member, people, displays, onCh
     await api(`/households/${household}/media/albums/${item.albumId}/displays/${display.id}`, "PUT", { expectedRevision: item.grantRevision, canRead: item.canRead, canUpload: item.canUpload, revoke: !item.canRead && !item.canUpload });
     if (generation === policyGeneration.current && household === householdId) await openPolicy(display);
   };
-  const cardLabel = (id: CardId) => t(({ household_messages: "messages", new_message: "newMessage", family_layout: "familyLayout", external_items: "externalItems", worth_remembering: "hubImportant", today: "hubToday", tomorrow: "hubTomorrow", people: "people", week: "week", next: "next", groceries: "boardGroceries", dinners: "boardDinners", photos: "mediaPhotosTitle", home_assistant: "homeAssistantControlsTitle" } as const)[id] as never);
+  const cardLabel = (id: CardId) => t(({ household_messages: "messages", new_message: "newMessage", family_layout: "familyLayout", external_items: "externalItems", worth_remembering: "hubImportant", today: "hubToday", tomorrow: "hubTomorrow", people: "people", week: "week", next: "next", groceries: "boardGroceries", dinners: "boardDinners", photos: "mediaPhotosTitle", home_assistant: "homeAssistantControlsTitle", plans: "plans" } as const)[id] as never);
   const selectedSources = connections.flatMap(connection => connection.sources.map(source => ({ id: source.id, label: `${connection.name}: ${source.displayName ?? source.name}` })));
   const selectedSensors = connections.flatMap(connection => (connection.temperatureSensors ?? []).map(sensor => ({ id: sensor.id, label: `${connection.name}: ${sensor.displayName ?? sensor.name}` })));
   const assignedDevices = (setup: Setup) => displays.filter(display => display.setup_id === setup.id && !display.revoked_at).map(display => display.name);
@@ -443,7 +452,7 @@ export function DisplaySetupsAdmin({ householdId, member, people, displays, onCh
         <div className="form-actions"><button type="button" className="button subtle" onClick={() => { setEditing(null); setEditorOpen(false); setDraft(emptyDraft(member.household_locale)); setPreview(null); }}>{t("cancel")}</button><button type="button" className="button" disabled={!draft.name.trim()} onClick={() => void run(save)}>{t("save")}</button></div>
         {activeDisplays.length > 0 && <div className="display-preview-controls"><Field label={t("displayPreviewTarget")}><select value={previewTarget?.id ?? ""} onChange={event => setPreviewTargetId(event.target.value)}>{activeDisplays.map(display => <option key={display.id} value={display.id}>{display.name}</option>)}</select></Field><Field label={t("displayPreviewOrientation")}><select value={previewOrientation} onChange={event => setPreviewOrientation(event.target.value as "portrait" | "landscape")}><option value="portrait">{t("portrait")}</option><option value="landscape">{t("landscape")}</option></select></Field><button type="button" className="button" disabled={!previewTarget} onClick={() => previewTarget && void run(() => previewSetup(previewTarget))}>{t("displayPreviewButton")}</button><button type="button" className="button" disabled={!previewTarget} onClick={() => previewTarget && void run(() => openReview(previewTarget))}>{t("displayReviewAccess")}{previewTarget ? ` · ${previewTarget.name}` : ""}</button></div>}
       </fieldset>
-      {preview && <div id="display-effective-preview" tabIndex={-1}><ReadonlyPreview result={preview.result} displayName={displays.find(display => display.id === preview.displayId)?.name ?? t("displayPreviewTitle")} orientation={previewOrientation}/></div>}
+      {preview && <div id="display-effective-preview" tabIndex={-1}><ReadonlyPreview householdId={householdId} result={preview.result} displayName={displays.find(display => display.id === preview.displayId)?.name ?? t("displayPreviewTitle")} orientation={previewOrientation}/></div>}
     </div>}
     {displayReview && <section className="display-policy-editor" aria-label={t("displayReviewAccess")}>
       <h3>{t("displayReviewTitle", { name: displayReview.display.name })}</h3>
@@ -479,7 +488,7 @@ export function DisplaySetupsAdmin({ householdId, member, people, displays, onCh
         <p className="field-hint">{t("displayReviewPreviewCurrent")}</p>
         <div className="form-actions"><button type="button" className="button" disabled={busy || !displayReview.setup} onClick={() => void run(async () => { const result = await api<Preview>(`/households/${householdId}/displays/${displayReview.display.id}/preview`, "POST", { draft: displayReview.draft }); setReviewPreview(result); })}>{t("displayReviewPreview")}</button><button type="button" className="button subtle" onClick={() => { setDisplayReview(null); setReviewPreview(null); }}>{t("cancel")}</button><button type="button" className="button primary" disabled={busy || reviewDeltas.length === 0} onClick={() => setConfirmingReview(true)}>{t("displayReviewApply")}</button></div>
       </fieldset>
-      {reviewPreview && <ReadonlyPreview result={reviewPreview} displayName={displayReview.display.name} orientation={previewOrientation}/>}
+      {reviewPreview && <ReadonlyPreview householdId={householdId} result={reviewPreview} displayName={displayReview.display.name} orientation={previewOrientation}/>}
     </section>}
     {displayReview && confirmingRecommendation && <Dialog title={t("displayUseRecommendedTitle", { name: displayReview.display.name })} onClose={() => setConfirmingRecommendation(false)}><p>{t("displayUseRecommendedBody")}</p><div className="form-actions"><button type="button" className="button subtle" onClick={() => setConfirmingRecommendation(false)}>{t("cancel")}</button><button type="button" className="button primary" onClick={() => { setDisplayReview({ ...displayReview, draft: displayPresentationOnlyChange(displayReview.draft) }); setReviewPreview(null); setConfirmingRecommendation(false); }}>{t("displayUseRecommended")}</button></div></Dialog>}
     {displayReview && confirmingReview && <Dialog title={t("displayReviewConfirmTitle", { name: displayReview.display.name })} onClose={() => setConfirmingReview(false)}><p>{t("displayReviewConfirmBody")}</p>{reviewDeltas.length ? <ul>{reviewDeltas.map((row, index) => <li key={index}>{row}</li>)}</ul> : <p>{t("displayReviewNoChanges")}</p>}<div className="form-actions"><button type="button" className="button subtle" onClick={() => setConfirmingReview(false)}>{t("cancel")}</button><button type="button" className="button primary" disabled={busy || !displayReviewCanApply(confirmingReview, reviewDeltas.length)} onClick={() => void run(applyDisplayReview)}>{t("displayReviewConfirmApply")}</button></div></Dialog>}
@@ -490,6 +499,7 @@ export function DisplaySetupsAdmin({ householdId, member, people, displays, onCh
       <fieldset><legend>{t("displayMessageDisplayRecipients")}</legend>{displays.filter(display => display.id !== policyDisplay.id && !display.revoked_at).map(display => <Check key={display.id} label={display.name} checked={policy.displayIds.includes(display.id)} onChange={value => setPolicy({ ...policy, displayIds: toggle(policy.displayIds, display.id, value) })}/>)}</fieldset>
       {board && <fieldset><legend>{t("displayBoardReadGrants")}</legend><Check label={t("boardGroceries")} checked={board.groceryRead} onChange={value => setBoard({ ...board, groceryRead: value })}/><Check label={t("boardDinners")} checked={board.dinnerRead} onChange={value => setBoard({ ...board, dinnerRead: value })}/><button type="button" className="button" onClick={() => void run(saveBoards)}>{t("save")}</button></fieldset>}
       {mediaPolicies.length > 0 && <fieldset><legend>{t("mediaDisplayReadGrant")}</legend>{mediaPolicies.map(item => <div key={item.albumId}><strong>{item.name}</strong><Check label={t("mediaDisplayReadGrant")} checked={item.canRead} onChange={value => setMediaPolicies(rows => rows.map(row => row.albumId === item.albumId ? { ...row, canRead: value } : row))}/><Check label={t("mediaDisplayUploadGrant")} checked={item.canUpload} onChange={value => setMediaPolicies(rows => rows.map(row => row.albumId === item.albumId ? { ...row, canUpload: value } : row))}/><button type="button" className="button" onClick={() => void run(() => saveMediaPolicy(item))}>{t("save")}</button></div>)}</fieldset>}
+      <PlanDisplayGrant key={policyDisplay.id} displayId={policyDisplay.id} householdId={householdId} grant={policyDisplay.planGrant} onChanged={onChanged}/>
       <div className="form-actions"><button type="button" className="button" onClick={() => void run(savePolicy)}>{t("save")}</button><button type="button" className="button subtle" onClick={() => { policyGeneration.current++; setPolicyDisplay(null); setPolicy(null); }}>{t("close")}</button></div>
     </fieldset></section>}
   </section>;

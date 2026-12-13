@@ -10,9 +10,10 @@
     "test:round5-design": "node tests/round5-design.mjs"
   },
   "dependencies": {
+    "@noble/hashes": "2.4.0",
+    "pdfjs-dist": "5.4.624",
     "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "@noble/hashes": "2.4.0"
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@types/react": "19.2.18",
