@@ -19,6 +19,7 @@
     "@samvev/core": "0.1.0",
     "fastify": "5.12.7",
     "node-ical": "0.22.1",
+    "oauth4webapi": "3.8.9",
     "pdfjs-dist": "5.4.624",
     "pg": "8.16.3",
     "sharp": "0.35.5",

@@ -3,8 +3,13 @@ import { test } from 'node:test';
 import { en } from '../src/locales/en';
 import { nb } from '../src/locales/nb';
 
-const placeholders = (translation: string): string[] =>
-  [...new Set(Array.from(translation.matchAll(/\{([^{}]+)\}/g), (match) => match[1]))].sort();
+const placeholders = (translation: string): string[] => {
+  const names = new Set<string>();
+  for (const [, name] of translation.matchAll(/\{([^{}]+)\}/g)) {
+    if (name !== undefined) names.add(name);
+  }
+  return [...names].sort();
+};
 
 test('English and Norwegian translations are non-empty and use matching placeholders', () => {
   const placeholderMismatches: string[] = [];

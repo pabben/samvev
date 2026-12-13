@@ -68,72 +68,65 @@ Direkte innganger (krever innlogging):
 - Microsoft: `/?tab=integrations&setup=microsoft`
 - Spond/Home Assistant: `/?tab=integrations&setup=spond`
 
-**Google:** Følg de fem trinnene i veiviseren i denne rekkefølgen. (1) Aktiver
-Google Calendar API i Cloud-prosjektet operatøren eier. (2) Opprett en OAuth Web
-client og legg inn den nøyaktige returadressen veiviseren viser. (3) Fyll ut
-Google Auth Platform → Branding med appnavnet, denne installasjonens offentlige
-hjemmeside `/om`, personvern `/personvern`, vilkår `/vilkar`, domenet og
-kontaktopplysningene som vises i tabellen. Google må la operatøren velge en
-kvalifisert supportkonto eller -gruppe; en e-postadresse i appen velger ikke
-den for operatøren. Logo er valgfritt; Google anbefaler et kvadratisk bilde på
-120 × 120 piksler for best visning, og filen kan være maks. 1 MB. Under Branding åpner du **View issues**,
-retter eventuelle mangler og bruker **Ready to publish → Publish branding**.
-Googles godkjente Branding-resultat er gyldig i sju dager. Dette er separat fra
-OAuth-appens Audience-publisering. (4) Velg Audience: Internal bare for en
-administrert Workspace-app for organisasjonen, ellers External. Testing krever
-oppførte testbrukere (maks. 100) og refresh-token for kalender utløper normalt
-etter sju dager. Når du er klar, bruk **Publish app** for å sette External-appen
-til **In production**. Dette endrer appens tilgjengelighetsstatus for hele Google
-Cloud-prosjektet. Hvis knappen er deaktivert, fullfør påkrevde Branding-felt og
-eventuelle kontroller av domeneeierskap. Branding-verifisering av appidentitet
-og domene er separat fra OAuth-verifisering av sensitive/begrensede scopes;
-publisering betyr ikke at scope-ene er verifisert. Personlig bruk med færre enn
-100 brukere kan kvalifisere for scope-verifiseringsunntak, men fjerner ikke OAuth-
-regler, advarsler eller samtykkekrav. (5) Lagre klientregistreringen i Samvev,
-koble til kalenderkontoen, velg kilder, forhåndsvis og aktiver. Innbyrdes
-avhengigheter kan kreve at et felt gjøres klart i et tidligere trinn, men følg
-veiviserens rekkefølge for konsolloppsettet.
+**Google – raskest:** Finn **Integrer kalender → Hemmelig adresse i iCal-format**
+i [Google Kalender](https://calendar.google.com/), og lim den inn som en ICS-kilde
+i Samvev. Dette krever ingen Cloud-app. Tilgangen er bare for lesing, og endringer
+kan vises senere enn Samvevs synkintervall. Behandle lenken som en hemmelighet.
+Google Workspace-administratorer kan skjule denne muligheten.
+[Googles veiledning for iCal](https://support.google.com/calendar/answer/37648)
 
-Importer web-klientens JSON i skjemaet, eller legg inn klient-ID og hemmelighet
-manuelt. Samvev validerer webtype, felter og returadresse; importerte endepunkter
-brukes aldri til å styre nettverkskall. Både dokumenterte eldre og aktuelle
-Google-filformater støttes. Ikke bruk service-account- eller installed-client-
-filer. Google scopes er `calendar.calendarlist.readonly`,
-`calendar.events.readonly`, `openid` og `email`.
+**Google – familieoppsett med kontopålogging:** Aktiver
+[Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com)
+i et eget Cloud-prosjekt. Opprett en OAuth-klient av typen **Web application** med
+returadressen fra Samvev. Importer web-klientens JSON, eller lim inn klient-ID og
+klienthemmeligheten manuelt. Velg **External → In production** for flere
+Google-kontoer, og fyll ut obligatoriske felter i **Branding**, inkludert
+hjemmeside, personvern og vilkår. Google skiller disse kravene fra verifisering
+av tilgangene. En begrenset målgruppe under 100 kan bruke en ubekreftet app og
+får Googles advarsel når den ber om ikke-verifiserte sensitive tilganger.
+Logo og innsending til verifisering er valgfrie for denne målgruppen, med
+forbehold om Googles øvrige regler og eventuelle Workspace-retningslinjer.
+[Branding](https://support.google.com/cloud/answer/15549049) ·
+[Unntak for begrenset målgruppe](https://support.google.com/cloud/answer/13464323)
 
-Leserettighetene er `calendar.calendarlist.readonly`, `calendar.events.readonly`,
-`openid` og `email`. En External-app i Testing krever normalt testbrukerliste
-(maks. 100) og kalender-refresh-token utløper normalt etter sju dager. En bruker
-kan måtte fullføre Branding/domain-kontroll og separat OAuth-scope-verifisering;
-publisering beviser ikke at noen av disse kontrollene er godkjent. Workspace-regler
-kan overstyre tilgang; GUI-et gjennomfører ikke ekstern verifisering.
+I **Testing** må de aktuelle Google-kontoene legges til som testbrukere.
+Kalendertilgangen og refresh-token utløper etter sju dager i dette oppsettet.
+Produksjonsstatus fjerner denne spesifikke testgrensen. Token kan fortsatt
+utløpe eller trekkes tilbake av andre grunner. **Personal mode** kan brukes
+for prosjektoppretterens egen konto. For flere Google-kontoer trengs et
+External-prosjekt. Googles dokumenterte enhetskodeflyt har ingen Calendar-scope.
+[Audience](https://support.google.com/cloud/answer/15549945) ·
+[Tokenutløp](https://developers.google.com/identity/protocols/oauth2#expiration) ·
+[Tillatte scope i enhetskodeflyten](https://developers.google.com/identity/protocols/oauth2/limited-input-device#allowedscopes)
 
-**Microsoft:** Administratoren som eier appregistreringen må kunne opprette og
-administrere appen i riktig Entra-katalog. Dette er en annen rolle enn den enkelte
-kalendereierens private Microsoft-konto eller jobb-/skolekonto som senere logger
-inn i Samvev. I App registrations velger administratoren om appen skal støtte
-bare organisasjonskontoer, personkontoer eller begge. Legg inn Web-returadressen
-veiviseren viser, kopier Application (client) ID og klienthemmelighetens **verdi**
-til Samvevs sikre skjema, og bruk bare katalogautoriteten som samsvarer med
-registreringen. `common` støtter registreringer for begge kontotypene;
-`organizations`, `consumers` og en konkret tenant begrenser valget. Samvev viser
-de faktiske delegerte scope-ene: `Calendars.ReadBasic`, `openid`, `email` og
-`offline_access`; ingen kalenderwrites. Organisasjonens samtykke-/administrator-
-regler gjelder fortsatt. Hvis den aktuelle katalogen tilhører arbeidsgiver eller
-skole, be katalogeieren opprette eller godkjenne registreringen. Hvis du mangler
-tilgang, vurder bare en katalog du selv kontrollerer dersom husstandens kontotyper
-kan bruke den; dette gir ikke registreringseieren eierskap til medlemmenes
-kalendere, og organisasjonsregler kan fortsatt blokkere samtykke. En
-innloggingsfeil beviser ikke at en bruker er låst ute
-av en bestemt årsak; kontroller kontotype, katalog, registrering og eventuelle
-organisasjonsregler, og få leverandøren eller katalogadministratoren til å
-bekrefte en kontospesifikk begrensning.
+Samvev ber om lesetilgangene `calendar.calendarlist.readonly` og
+`calendar.events.readonly`, samt `openid` og `email`. Importerte endepunkter
+brukes aldri til å styre nettverkskall. Bruk web-klientens JSON.
 
-Microsoft opplyser at Entra-adminsenterets flyt for å legge til en ekstra Workforce-
-tenant er for betalende kunder. Microsoft dokumenterer egne veier for kontoer med
-gratislisens eller prøveperiode, men de er ikke et universelt løfte om at en konto
-kan opprette en ny tenant. Ikke opprett en organisasjon bare for å koble til en
-kalender.
+**Microsoft – enhetskode:** En registrering i Entra som tillater offentlige
+klienter holder. Veien med enhetskode trenger klient-ID og autoriteten
+`common` og har ingen klienthemmelighet eller returadresse. Jobb- og
+skolekontoer er fortsatt underlagt organisasjonens samtykke- og tilgangsregler.
+
+1. Opprett en [Entra-appregistrering](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade)
+   med støtte for både organisasjonskontoer og personlige Microsoft-kontoer.
+2. Under **Authentication → Advanced settings** aktiverer du
+   **Allow public client flows**.
+3. Legg til de delegerte Microsoft Graph-tillatelsene
+   `Calendars.Read`, `offline_access` og `User.Read`.
+4. Kopier **Application (client) ID** til Samvev. Velg Outlook, åpne
+   Microsoft-lenken i veiviseren og tast inn koden fra Samvev.
+
+Samvev bruker også OpenID-scope-ene `openid` og `email` for å kjenne igjen
+kontoen på tvers av de to innloggingsmåtene.
+
+Nettleserflyten finnes fortsatt for eksisterende registreringer som har
+Web-returadresse og klienthemmelighet. Den bruker de opprinnelige
+`Calendars.ReadBasic`, `offline_access`, `openid` og `email`-tilgangene.
+Bruk en Entra-katalog du har tilgang til, eller be katalogadministratoren om
+hjelp ved organisasjonsbegrensninger.
+[Registrering](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) ·
+[Enhetskodeflyt](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code)
 
 Anonyme installasjonssider finnes på `/om`, `/personvern` og `/vilkar`. De bruker
 samme installasjonsspesifikke kontaktkonfigurasjon; en administrator med
@@ -150,6 +143,15 @@ fire forskjellige tilstander. Lagret skjema betyr ikke at noen konto eller
 kalender er kontrollert. Hemmeligheter returneres aldri fra API eller fylles inn
 igjen i skjemaet. Endring er eksplisitt full erstatning; deaktivering krever
 bekreftelse og stopper videre bruk av gammel registrering.
+
+### Migrering og tilbakeføring av enhetskode
+
+Migrering 050 legger til typen innloggingsforsøk og pollfrister. Eksisterende
+forbindelser beholder nettlesermetoden. Stopp API og worker før tilbakeføring.
+Utløp ventende enhetskodeforsøk og sett enhetskodeforbindelser på pause før en
+eldre worker startes. Eldre kode kan ikke fornye offentlige klienters token.
+Behold de krypterte dataene for fremoverretting. Se migreringens SQL-notat for
+eventuell fjerning av de additive kolonnene.
 
 ### Én konfigurasjonskilde og trygg overgang
 
