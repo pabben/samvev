@@ -122,11 +122,13 @@ try {
         const bounds = element.getBoundingClientRect();
         return { x:bounds.x,top:bounds.top,right:bounds.right,bottom:bounds.bottom,width:bounds.width,height:bounds.height };
       };
+      const boxForElement=(element:Element)=>{const rect=element.getBoundingClientRect();return {top:rect.top,bottom:rect.bottom};};
       const noteText=document.querySelector('.hub-messages .display-card-body');
       return {
         today:box('.hub-today'), tomorrow:box('.hub-tomorrow'), family:box('.hub-family-footer, .hub-person-section'),
         message:box('.hub-messages'),photo:box('.media-display-playback'),
         school:box('.hub-school'),smart:box('.hub-smart-home, .fixture-smarthome'),smartText:document.querySelector('.hub-smart-home')?.textContent??'',
+        sources:[...document.querySelectorAll('.hub-home-observation summary')].map(source=>boxForElement(source)),
         noteSize:noteText?parseFloat(getComputedStyle(noteText).fontSize):null,
         weatherUnderClock:document.querySelector('.hub-hero-clock')?.textContent?.includes('Lettskyet')??false,
         horizontalOverflow:document.documentElement.scrollWidth>innerWidth,
@@ -151,6 +153,8 @@ try {
         assert.ok((geometry.noteSize??0)>40,`${theme}: message type exceeds the 40px baseline`);
         assert.match(geometry.smartText,/Lys i stua/);
         assert.match(geometry.smartText,/Låst/);
+        assert.ok(geometry.smart && geometry.sources.length>0 && geometry.sources.every(source=>source.bottom<=geometry.smart!.bottom+1),
+          `${theme}: smart home sources fit inside the card`);
         assert.match(geometry.smartText,/21\s*°C/);
       }
       if (view.name==='paired-sparse') assert.equal(geometry.smart,null,`${theme}: empty smart home does not reserve a column`);
@@ -164,7 +168,8 @@ try {
         assert.ok(geometry.nav.length===5&&geometry.nav.every(item=>item.label&&item.flow==='column'&&item.box>=44),
           `${theme}: nav labels sit below icons with 44px targets`);
       }
-      if (view.portrait) assert.ok(geometry.today&&geometry.family&&geometry.today.top<geometry.family.top,`${theme}: portrait keeps Today early`);
+      if (view.portrait) assert.ok(geometry.today&&geometry.family&&geometry.today.top<geometry.family.top&&geometry.family.bottom<=view.height-8,
+        `${theme}: portrait keeps Today early and the family row in the first view`);
     }
     results.push({file,...view,theme,...geometry});
   }

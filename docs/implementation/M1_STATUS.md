@@ -1,3 +1,7 @@
+## Local family board follow-up — 2026-12-13
+
+The family overview follows the approved prospect layout for the member home and paired displays. See [the synthetic browser comparisons](../design/review/issue-22-prospect-20261213/README.md). Physical display review remains an owner check.
+
 ## Local plan inbox follow-up — 2026-12-13
 
 The plan inbox accepts household-scoped PDF uploads, stores originals, extracts text locally and gives displays separate opt-in access to summaries and original files. See [setup and rollback](../PLAN_INBOX.md). The iPhone shortcut and network route require owner verification before rollout.

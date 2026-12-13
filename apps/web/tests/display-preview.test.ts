@@ -347,7 +347,7 @@ test("snapshot cards reuse live week, board and media renderers with read-only c
     const ha = html.slice(html.indexOf('class="display-preview-card display-preview-home_assistant"'));
     assert.match(ha, /data-testid="home-assistant-preview-card"/);
     assert.match(ha, /Synthetic reading lamp/);
-    assert.match(ha, /Home Assistant rapporterer · on/);
+    assert.match(ha, /Home Assistant rapporterer · På/);
     assert.doesNotMatch(ha, /entity_id|homeassistant\.turn_|<button/);
     const next = html.slice(html.indexOf('class="display-preview-card display-preview-next"'), html.indexOf('class="display-preview-card display-preview-groceries"'));
     const groceries = html.slice(html.indexOf('class="display-preview-card display-preview-groceries"'), html.indexOf('class="display-preview-card display-preview-dinners"'));

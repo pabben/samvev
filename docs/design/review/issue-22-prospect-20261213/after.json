@@ -1,0 +1,847 @@
+{
+  "now": "2026-11-19T12:00:00.000Z",
+  "results": [
+    {
+      "file": "after-paired-landscape-light.png",
+      "name": "paired-landscape",
+      "width": 1920,
+      "height": 1080,
+      "member": false,
+      "portrait": false,
+      "theme": "light",
+      "today": {
+        "x": 28,
+        "top": 257.1875,
+        "right": 479,
+        "bottom": 715.953125,
+        "width": 451,
+        "height": 458.765625
+      },
+      "tomorrow": {
+        "x": 499,
+        "top": 257.1875,
+        "right": 950,
+        "bottom": 715.953125,
+        "width": 451,
+        "height": 458.765625
+      },
+      "family": {
+        "x": 28,
+        "top": 997.40625,
+        "right": 1892,
+        "bottom": 1064,
+        "width": 1864,
+        "height": 66.59375
+      },
+      "message": {
+        "x": 28,
+        "top": 735.953125,
+        "right": 1134.390625,
+        "bottom": 977.40625,
+        "width": 1106.390625,
+        "height": 241.453125
+      },
+      "photo": {
+        "x": 1154.390625,
+        "top": 735.953125,
+        "right": 1891.984375,
+        "bottom": 977.40625,
+        "width": 737.59375,
+        "height": 241.453125
+      },
+      "school": {
+        "x": 970,
+        "top": 257.1875,
+        "right": 1421,
+        "bottom": 715.953125,
+        "width": 451,
+        "height": 458.765625
+      },
+      "smart": {
+        "x": 1441,
+        "top": 257.1875,
+        "right": 1892,
+        "bottom": 715.953125,
+        "width": 451,
+        "height": 458.765625
+      },
+      "smartText": "SmarthjemTemperaturStue21 °CFerskhet og kildetidRapportert av Home Assistant: 19. nov. 2026, 12:00Hentet av Samvev: 19. nov. 2026, 12:00Kildetiden er HAs rapport-/oppdateringstid. Nøyaktig måletid er ikke tilgjengelig; en gammel verdi blir ikke ny fordi den hentes på nytt.Lys i stuaLysHome Assistant rapporterer · PåYtterdørLåstSyntetisk kildeHentet 19. nov. 2026, 12:00Usikkerhet: Lav",
+      "sources": [
+        {
+          "top": 554.1875,
+          "bottom": 598.1875
+        }
+      ],
+      "noteSize": 46,
+      "weatherUnderClock": true,
+      "horizontalOverflow": false,
+      "nav": []
+    },
+    {
+      "file": "after-paired-landscape-dark.png",
+      "name": "paired-landscape",
+      "width": 1920,
+      "height": 1080,
+      "member": false,
+      "portrait": false,
+      "theme": "dark",
+      "today": {
+        "x": 28,
+        "top": 257.1875,
+        "right": 479,
+        "bottom": 715.953125,
+        "width": 451,
+        "height": 458.765625
+      },
+      "tomorrow": {
+        "x": 499,
+        "top": 257.1875,
+        "right": 950,
+        "bottom": 715.953125,
+        "width": 451,
+        "height": 458.765625
+      },
+      "family": {
+        "x": 28,
+        "top": 997.40625,
+        "right": 1892,
+        "bottom": 1064,
+        "width": 1864,
+        "height": 66.59375
+      },
+      "message": {
+        "x": 28,
+        "top": 735.953125,
+        "right": 1134.390625,
+        "bottom": 977.40625,
+        "width": 1106.390625,
+        "height": 241.453125
+      },
+      "photo": {
+        "x": 1154.390625,
+        "top": 735.953125,
+        "right": 1891.984375,
+        "bottom": 977.40625,
+        "width": 737.59375,
+        "height": 241.453125
+      },
+      "school": {
+        "x": 970,
+        "top": 257.1875,
+        "right": 1421,
+        "bottom": 715.953125,
+        "width": 451,
+        "height": 458.765625
+      },
+      "smart": {
+        "x": 1441,
+        "top": 257.1875,
+        "right": 1892,
+        "bottom": 715.953125,
+        "width": 451,
+        "height": 458.765625
+      },
+      "smartText": "SmarthjemTemperaturStue21 °CFerskhet og kildetidRapportert av Home Assistant: 19. nov. 2026, 12:00Hentet av Samvev: 19. nov. 2026, 12:00Kildetiden er HAs rapport-/oppdateringstid. Nøyaktig måletid er ikke tilgjengelig; en gammel verdi blir ikke ny fordi den hentes på nytt.Lys i stuaLysHome Assistant rapporterer · PåYtterdørLåstSyntetisk kildeHentet 19. nov. 2026, 12:00Usikkerhet: Lav",
+      "sources": [
+        {
+          "top": 554.1875,
+          "bottom": 598.1875
+        }
+      ],
+      "noteSize": 46,
+      "weatherUnderClock": true,
+      "horizontalOverflow": false,
+      "nav": []
+    },
+    {
+      "file": "after-paired-portrait-light.png",
+      "name": "paired-portrait",
+      "width": 800,
+      "height": 1280,
+      "member": false,
+      "portrait": true,
+      "theme": "light",
+      "today": {
+        "x": 28,
+        "top": 205.1875,
+        "right": 394,
+        "bottom": 575.171875,
+        "width": 366,
+        "height": 369.984375
+      },
+      "tomorrow": {
+        "x": 406,
+        "top": 205.1875,
+        "right": 772,
+        "bottom": 575.171875,
+        "width": 366,
+        "height": 369.984375
+      },
+      "family": {
+        "x": 28,
+        "top": 1212,
+        "right": 772,
+        "bottom": 1264,
+        "width": 744,
+        "height": 52
+      },
+      "message": {
+        "x": 28,
+        "top": 971.34375,
+        "right": 394,
+        "bottom": 1200,
+        "width": 366,
+        "height": 228.65625
+      },
+      "photo": {
+        "x": 406,
+        "top": 971.34375,
+        "right": 772,
+        "bottom": 1200,
+        "width": 366,
+        "height": 228.65625
+      },
+      "school": {
+        "x": 28,
+        "top": 587.171875,
+        "right": 394,
+        "bottom": 959.34375,
+        "width": 366,
+        "height": 372.171875
+      },
+      "smart": {
+        "x": 406,
+        "top": 587.171875,
+        "right": 772,
+        "bottom": 959.34375,
+        "width": 366,
+        "height": 372.171875
+      },
+      "smartText": "SmarthjemTemperaturStue21 °CFerskhet og kildetidRapportert av Home Assistant: 19. nov. 2026, 12:00Hentet av Samvev: 19. nov. 2026, 12:00Kildetiden er HAs rapport-/oppdateringstid. Nøyaktig måletid er ikke tilgjengelig; en gammel verdi blir ikke ny fordi den hentes på nytt.Lys i stuaLysHome Assistant rapporterer · PåYtterdørLåstSyntetisk kildeHentet 19. nov. 2026, 12:00Usikkerhet: Lav",
+      "sources": [
+        {
+          "top": 848.5625,
+          "bottom": 892.5625
+        }
+      ],
+      "noteSize": 21,
+      "weatherUnderClock": true,
+      "horizontalOverflow": false,
+      "nav": []
+    },
+    {
+      "file": "after-paired-portrait-dark.png",
+      "name": "paired-portrait",
+      "width": 800,
+      "height": 1280,
+      "member": false,
+      "portrait": true,
+      "theme": "dark",
+      "today": {
+        "x": 28,
+        "top": 205.1875,
+        "right": 394,
+        "bottom": 575.171875,
+        "width": 366,
+        "height": 369.984375
+      },
+      "tomorrow": {
+        "x": 406,
+        "top": 205.1875,
+        "right": 772,
+        "bottom": 575.171875,
+        "width": 366,
+        "height": 369.984375
+      },
+      "family": {
+        "x": 28,
+        "top": 1212,
+        "right": 772,
+        "bottom": 1264,
+        "width": 744,
+        "height": 52
+      },
+      "message": {
+        "x": 28,
+        "top": 971.34375,
+        "right": 394,
+        "bottom": 1200,
+        "width": 366,
+        "height": 228.65625
+      },
+      "photo": {
+        "x": 406,
+        "top": 971.34375,
+        "right": 772,
+        "bottom": 1200,
+        "width": 366,
+        "height": 228.65625
+      },
+      "school": {
+        "x": 28,
+        "top": 587.171875,
+        "right": 394,
+        "bottom": 959.34375,
+        "width": 366,
+        "height": 372.171875
+      },
+      "smart": {
+        "x": 406,
+        "top": 587.171875,
+        "right": 772,
+        "bottom": 959.34375,
+        "width": 366,
+        "height": 372.171875
+      },
+      "smartText": "SmarthjemTemperaturStue21 °CFerskhet og kildetidRapportert av Home Assistant: 19. nov. 2026, 12:00Hentet av Samvev: 19. nov. 2026, 12:00Kildetiden er HAs rapport-/oppdateringstid. Nøyaktig måletid er ikke tilgjengelig; en gammel verdi blir ikke ny fordi den hentes på nytt.Lys i stuaLysHome Assistant rapporterer · PåYtterdørLåstSyntetisk kildeHentet 19. nov. 2026, 12:00Usikkerhet: Lav",
+      "sources": [
+        {
+          "top": 848.5625,
+          "bottom": 892.5625
+        }
+      ],
+      "noteSize": 21,
+      "weatherUnderClock": true,
+      "horizontalOverflow": false,
+      "nav": []
+    },
+    {
+      "file": "after-member-desktop-light.png",
+      "name": "member-desktop",
+      "width": 1440,
+      "height": 900,
+      "member": true,
+      "portrait": false,
+      "theme": "light",
+      "today": {
+        "x": 32,
+        "top": 214.46875,
+        "right": 364.65625,
+        "bottom": 597.015625,
+        "width": 332.65625,
+        "height": 382.546875
+      },
+      "tomorrow": {
+        "x": 379.78125,
+        "top": 214.46875,
+        "right": 712.4375,
+        "bottom": 597.015625,
+        "width": 332.65625,
+        "height": 382.546875
+      },
+      "family": {
+        "x": 32,
+        "top": 857.265625,
+        "right": 1408,
+        "bottom": 911.65625,
+        "width": 1376,
+        "height": 54.390625
+      },
+      "message": {
+        "x": 32,
+        "top": 612.140625,
+        "right": 848.515625,
+        "bottom": 842.140625,
+        "width": 816.515625,
+        "height": 230
+      },
+      "photo": {
+        "x": 863.640625,
+        "top": 612.140625,
+        "right": 1407.984375,
+        "bottom": 842.140625,
+        "width": 544.34375,
+        "height": 230
+      },
+      "school": {
+        "x": 727.5625,
+        "top": 214.46875,
+        "right": 1060.21875,
+        "bottom": 597.015625,
+        "width": 332.65625,
+        "height": 382.546875
+      },
+      "smart": {
+        "x": 1075.34375,
+        "top": 214.46875,
+        "right": 1408,
+        "bottom": 597.015625,
+        "width": 332.65625,
+        "height": 382.546875
+      },
+      "smartText": "SmarthjemTemperaturStue21 °CFerskhet og kildetidRapportert av Home Assistant: 19. nov. 2026, 12:00Hentet av Samvev: 19. nov. 2026, 12:00Kildetiden er HAs rapport-/oppdateringstid. Nøyaktig måletid er ikke tilgjengelig; en gammel verdi blir ikke ny fordi den hentes på nytt.Lys i stuaLysHome Assistant rapporterer · PåYtterdørLåstSyntetisk kildeHentet 19. nov. 2026, 12:00Usikkerhet: Lav",
+      "sources": [
+        {
+          "top": 478.546875,
+          "bottom": 522.546875
+        }
+      ],
+      "noteSize": 34.4,
+      "weatherUnderClock": true,
+      "horizontalOverflow": false,
+      "nav": [
+        {
+          "label": "Hjem",
+          "box": 44,
+          "flow": "row"
+        },
+        {
+          "label": "Beskjeder",
+          "box": 44,
+          "flow": "row"
+        },
+        {
+          "label": "Kalender",
+          "box": 44,
+          "flow": "row"
+        },
+        {
+          "label": "Familie",
+          "box": 44,
+          "flow": "row"
+        },
+        {
+          "label": "Mer",
+          "box": 44,
+          "flow": "row"
+        }
+      ]
+    },
+    {
+      "file": "after-member-desktop-dark.png",
+      "name": "member-desktop",
+      "width": 1440,
+      "height": 900,
+      "member": true,
+      "portrait": false,
+      "theme": "dark",
+      "today": {
+        "x": 32,
+        "top": 235.96875,
+        "right": 364.65625,
+        "bottom": 618.515625,
+        "width": 332.65625,
+        "height": 382.546875
+      },
+      "tomorrow": {
+        "x": 379.78125,
+        "top": 235.96875,
+        "right": 712.4375,
+        "bottom": 618.515625,
+        "width": 332.65625,
+        "height": 382.546875
+      },
+      "family": {
+        "x": 32,
+        "top": 878.765625,
+        "right": 1408,
+        "bottom": 933.15625,
+        "width": 1376,
+        "height": 54.390625
+      },
+      "message": {
+        "x": 32,
+        "top": 633.640625,
+        "right": 848.515625,
+        "bottom": 863.640625,
+        "width": 816.515625,
+        "height": 230
+      },
+      "photo": {
+        "x": 863.640625,
+        "top": 633.640625,
+        "right": 1407.984375,
+        "bottom": 863.640625,
+        "width": 544.34375,
+        "height": 230
+      },
+      "school": {
+        "x": 727.5625,
+        "top": 235.96875,
+        "right": 1060.21875,
+        "bottom": 618.515625,
+        "width": 332.65625,
+        "height": 382.546875
+      },
+      "smart": {
+        "x": 1075.34375,
+        "top": 235.96875,
+        "right": 1408,
+        "bottom": 618.515625,
+        "width": 332.65625,
+        "height": 382.546875
+      },
+      "smartText": "SmarthjemTemperaturStue21 °CFerskhet og kildetidRapportert av Home Assistant: 19. nov. 2026, 12:00Hentet av Samvev: 19. nov. 2026, 12:00Kildetiden er HAs rapport-/oppdateringstid. Nøyaktig måletid er ikke tilgjengelig; en gammel verdi blir ikke ny fordi den hentes på nytt.Lys i stuaLysHome Assistant rapporterer · PåYtterdørLåstSyntetisk kildeHentet 19. nov. 2026, 12:00Usikkerhet: Lav",
+      "sources": [
+        {
+          "top": 500.046875,
+          "bottom": 544.046875
+        }
+      ],
+      "noteSize": 34.4,
+      "weatherUnderClock": true,
+      "horizontalOverflow": false,
+      "nav": [
+        {
+          "label": "Hjem",
+          "box": 44,
+          "flow": "row"
+        },
+        {
+          "label": "Beskjeder",
+          "box": 44,
+          "flow": "row"
+        },
+        {
+          "label": "Kalender",
+          "box": 44,
+          "flow": "row"
+        },
+        {
+          "label": "Familie",
+          "box": 44,
+          "flow": "row"
+        },
+        {
+          "label": "Mer",
+          "box": 44,
+          "flow": "row"
+        }
+      ]
+    },
+    {
+      "file": "after-member-mobile-light.png",
+      "name": "member-mobile",
+      "width": 390,
+      "height": 844,
+      "member": true,
+      "portrait": false,
+      "theme": "light",
+      "today": {
+        "x": 16,
+        "top": 154.75,
+        "right": 374,
+        "bottom": 500.015625,
+        "width": 358,
+        "height": 345.265625
+      },
+      "tomorrow": {
+        "x": 16,
+        "top": 516.015625,
+        "right": 374,
+        "bottom": 824.390625,
+        "width": 358,
+        "height": 308.375
+      },
+      "family": {
+        "x": 16,
+        "top": 2116.234375,
+        "right": 374,
+        "bottom": 2258.421875,
+        "width": 358,
+        "height": 142.1875
+      },
+      "message": {
+        "x": 16,
+        "top": 1686.5,
+        "right": 374,
+        "bottom": 1874.234375,
+        "width": 358,
+        "height": 187.734375
+      },
+      "photo": {
+        "x": 16,
+        "top": 1890.234375,
+        "right": 374,
+        "bottom": 2080.46875,
+        "width": 358,
+        "height": 190.234375
+      },
+      "school": {
+        "x": 16,
+        "top": 840.390625,
+        "right": 374,
+        "bottom": 1192.953125,
+        "width": 358,
+        "height": 352.5625
+      },
+      "smart": {
+        "x": 16,
+        "top": 1208.953125,
+        "right": 374,
+        "bottom": 1670.5,
+        "width": 358,
+        "height": 461.546875
+      },
+      "smartText": "SmarthjemTemperaturStue21 °CFerskhet og kildetidRapportert av Home Assistant: 19. nov. 2026, 12:00Hentet av Samvev: 19. nov. 2026, 12:00Kildetiden er HAs rapport-/oppdateringstid. Nøyaktig måletid er ikke tilgjengelig; en gammel verdi blir ikke ny fordi den hentes på nytt.Lys i stuaLysHome Assistant rapporterer · PåYtterdørLåstSyntetisk kildeHentet 19. nov. 2026, 12:00Usikkerhet: Lav",
+      "sources": [
+        {
+          "top": 1603.5,
+          "bottom": 1647.5
+        }
+      ],
+      "noteSize": 23,
+      "weatherUnderClock": true,
+      "horizontalOverflow": false,
+      "nav": [
+        {
+          "label": "Hjem",
+          "box": 58,
+          "flow": "column"
+        },
+        {
+          "label": "Beskjeder",
+          "box": 58,
+          "flow": "column"
+        },
+        {
+          "label": "Kalender",
+          "box": 58,
+          "flow": "column"
+        },
+        {
+          "label": "Familie",
+          "box": 58,
+          "flow": "column"
+        },
+        {
+          "label": "Mer",
+          "box": 58,
+          "flow": "column"
+        }
+      ]
+    },
+    {
+      "file": "after-member-mobile-dark.png",
+      "name": "member-mobile",
+      "width": 390,
+      "height": 844,
+      "member": true,
+      "portrait": false,
+      "theme": "dark",
+      "today": {
+        "x": 16,
+        "top": 154.75,
+        "right": 374,
+        "bottom": 500.015625,
+        "width": 358,
+        "height": 345.265625
+      },
+      "tomorrow": {
+        "x": 16,
+        "top": 516.015625,
+        "right": 374,
+        "bottom": 824.390625,
+        "width": 358,
+        "height": 308.375
+      },
+      "family": {
+        "x": 16,
+        "top": 2116.234375,
+        "right": 374,
+        "bottom": 2258.421875,
+        "width": 358,
+        "height": 142.1875
+      },
+      "message": {
+        "x": 16,
+        "top": 1686.5,
+        "right": 374,
+        "bottom": 1874.234375,
+        "width": 358,
+        "height": 187.734375
+      },
+      "photo": {
+        "x": 16,
+        "top": 1890.234375,
+        "right": 374,
+        "bottom": 2080.46875,
+        "width": 358,
+        "height": 190.234375
+      },
+      "school": {
+        "x": 16,
+        "top": 840.390625,
+        "right": 374,
+        "bottom": 1192.953125,
+        "width": 358,
+        "height": 352.5625
+      },
+      "smart": {
+        "x": 16,
+        "top": 1208.953125,
+        "right": 374,
+        "bottom": 1670.5,
+        "width": 358,
+        "height": 461.546875
+      },
+      "smartText": "SmarthjemTemperaturStue21 °CFerskhet og kildetidRapportert av Home Assistant: 19. nov. 2026, 12:00Hentet av Samvev: 19. nov. 2026, 12:00Kildetiden er HAs rapport-/oppdateringstid. Nøyaktig måletid er ikke tilgjengelig; en gammel verdi blir ikke ny fordi den hentes på nytt.Lys i stuaLysHome Assistant rapporterer · PåYtterdørLåstSyntetisk kildeHentet 19. nov. 2026, 12:00Usikkerhet: Lav",
+      "sources": [
+        {
+          "top": 1603.5,
+          "bottom": 1647.5
+        }
+      ],
+      "noteSize": 23,
+      "weatherUnderClock": true,
+      "horizontalOverflow": false,
+      "nav": [
+        {
+          "label": "Hjem",
+          "box": 58,
+          "flow": "column"
+        },
+        {
+          "label": "Beskjeder",
+          "box": 58,
+          "flow": "column"
+        },
+        {
+          "label": "Kalender",
+          "box": 58,
+          "flow": "column"
+        },
+        {
+          "label": "Familie",
+          "box": 58,
+          "flow": "column"
+        },
+        {
+          "label": "Mer",
+          "box": 58,
+          "flow": "column"
+        }
+      ]
+    },
+    {
+      "file": "after-paired-sparse-light.png",
+      "name": "paired-sparse",
+      "width": 1920,
+      "height": 1080,
+      "member": false,
+      "portrait": false,
+      "sparse": true,
+      "theme": "light",
+      "today": {
+        "x": 28,
+        "top": 228.546875,
+        "right": 636,
+        "bottom": 706.078125,
+        "width": 608,
+        "height": 477.53125
+      },
+      "tomorrow": {
+        "x": 656,
+        "top": 228.546875,
+        "right": 1264,
+        "bottom": 706.078125,
+        "width": 608,
+        "height": 477.53125
+      },
+      "family": {
+        "x": 28,
+        "top": 997.40625,
+        "right": 1892,
+        "bottom": 1064,
+        "width": 1864,
+        "height": 66.59375
+      },
+      "message": {
+        "x": 28,
+        "top": 726.078125,
+        "right": 1134.390625,
+        "bottom": 977.40625,
+        "width": 1106.390625,
+        "height": 251.328125
+      },
+      "photo": {
+        "x": 1154.390625,
+        "top": 726.078125,
+        "right": 1891.984375,
+        "bottom": 977.40625,
+        "width": 737.59375,
+        "height": 251.328125
+      },
+      "school": {
+        "x": 1284,
+        "top": 228.546875,
+        "right": 1892,
+        "bottom": 706.078125,
+        "width": 608,
+        "height": 477.53125
+      },
+      "smart": null,
+      "smartText": "Smarthjem",
+      "sources": [],
+      "noteSize": 46,
+      "weatherUnderClock": false,
+      "horizontalOverflow": false,
+      "nav": []
+    },
+    {
+      "file": "after-paired-sparse-dark.png",
+      "name": "paired-sparse",
+      "width": 1920,
+      "height": 1080,
+      "member": false,
+      "portrait": false,
+      "sparse": true,
+      "theme": "dark",
+      "today": {
+        "x": 28,
+        "top": 228.546875,
+        "right": 636,
+        "bottom": 706.078125,
+        "width": 608,
+        "height": 477.53125
+      },
+      "tomorrow": {
+        "x": 656,
+        "top": 228.546875,
+        "right": 1264,
+        "bottom": 706.078125,
+        "width": 608,
+        "height": 477.53125
+      },
+      "family": {
+        "x": 28,
+        "top": 997.40625,
+        "right": 1892,
+        "bottom": 1064,
+        "width": 1864,
+        "height": 66.59375
+      },
+      "message": {
+        "x": 28,
+        "top": 726.078125,
+        "right": 1134.390625,
+        "bottom": 977.40625,
+        "width": 1106.390625,
+        "height": 251.328125
+      },
+      "photo": {
+        "x": 1154.390625,
+        "top": 726.078125,
+        "right": 1891.984375,
+        "bottom": 977.40625,
+        "width": 737.59375,
+        "height": 251.328125
+      },
+      "school": {
+        "x": 1284,
+        "top": 228.546875,
+        "right": 1892,
+        "bottom": 706.078125,
+        "width": 608,
+        "height": 477.53125
+      },
+      "smart": null,
+      "smartText": "Smarthjem",
+      "sources": [],
+      "noteSize": 46,
+      "weatherUnderClock": false,
+      "horizontalOverflow": false,
+      "nav": []
+    }
+  ]
+}
