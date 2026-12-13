@@ -55,6 +55,7 @@ export interface UpcomingBirthday {
 export interface HouseholdDashboard { upcomingBirthday: UpcomingBirthday | null }
 export interface HouseholdSettings { show_upcoming_birthday: boolean; revision: number }
 export interface Display {
+  planGrant?: import("./plan-display-grant").PlanGrant|null;
   setup_id?:string;
   profile_person_ids?:string[];
   birthday_person_ids?:string[];
@@ -154,6 +155,7 @@ export interface Card {
   revision: number;
 }
 export interface Projection {
+  plans?: import("./plan-presentation").DisplayPlans;
   setup?: { id?:string; name?:string; cards:string[]; cardOrder:string[]; familyLayoutEnabled:boolean; personIds:string[]; sourceIds:string[]; calendarSourceIds:string[]; sensorIds:string[]; albumIds:string[]; backgroundId:string|null };
   householdBoards?: { groceries?:Array<{id:string;label:string;checked:boolean;revision?:number}>; dinners?:Array<{id:string;localDate:string;title:string|null;emoji?:string|null;revision?:number;cleared?:boolean}>; from?:string; to?:string; readable?: { groceries?: boolean; dinners?: boolean }; writable?: { groceries?: boolean; dinners?: boolean } };
   actionAvailability?: { newMessage?:boolean; homeAssistantControl?:boolean };

@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
+import multipart from '@fastify/multipart';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -20,7 +21,8 @@ import {
   calendarConnectionCreateSchema,calendarConnectionRevisionSchema,calendarConnectionDeleteSchema,calendarConnectionDeleteBatchSchema,calendarSyncScheduleSchema,calendarOAuthCompleteSchema,calendarDeviceCodePollSchema,calendarPreviewSchema,calendarSourceUpdateSchema,calendarProviderConfigurationSchema,calendarSourceRefreshSchema,calendarIcsUrlUpdateSchema,
   temperatureSensorDiscoverySchema,temperatureSensorSelectSchema,temperatureSensorUpdateSchema,temperatureSensorRevisionSchema,
   homeAssistantControlDiscoverySchema,homeAssistantControlSelectSchema,homeAssistantControlGrantSchema,homeAssistantControlRevisionSchema,homeAssistantControlDispatchSchema,
-  groceryCreateSchema,groceryUpdateSchema,groceryDeleteSchema,dinnerOptionCreateSchema,dinnerOptionUpdateSchema,dinnerAssignmentSchema,displayBoardReadGrantSchema,
+  groceryCreateSchema,groceryUpdateSchema,groceryDeleteSchema,dinnerOptionCreateSchema,dinnerOptionUpdateSchema,dinnerAssignmentSchema,displayBoardReadGrantSchema,displayPlanGrantSchema,
+  planUploadCredentialCreateSchema,planUploadCredentialRevokeSchema,planKindCreateSchema,planKindUpdateSchema,planDeleteSchema,
   installationPublicContactUpdateSchema,
   mediaAlbumCreateSchema,mediaAlbumUpdateSchema,mediaAlbumGrantSchema,mediaDisplayGrantSchema,mediaAssetUploadSchema,mediaAssetUpdateSchema,mediaAssetReplaceSchema,mediaAssetDeleteSchema,mediaBackgroundUpdateSchema,
   integrationCapabilities,
@@ -58,6 +60,7 @@ import {HomeAssistantControlService,type HomeAssistantControlActor} from './home
 import {HomeAssistantControlClient,type HomeAssistantControlTransport} from './home-assistant/control-client.ts';
 import {readAnonymousPublicContact,readPublicContact,updatePublicContact} from './public-contact.ts';
 import {HaBridgeService} from './ha-bridge/service.ts';
+import {PLAN_MAX_BYTES,planInboxService} from './plan-inbox/service.ts';
 
 const SESSION_COOKIE = 'samvev_session';
 const DISPLAY_COOKIE = 'samvev_display';
@@ -300,6 +303,7 @@ const displayPolicySql=`jsonb_build_object(
   'sensors',${policyRows('home_assistant_temperature_sensors','jsonb_build_array(policy.id,policy.connection_id,policy.enabled,policy.target_household)','EXISTS(SELECT 1 FROM home_assistant_temperature_display_targets g WHERE g.household_id=d.household_id AND g.display_id=d.id AND g.sensor_id=policy.id)','policy.id')},
   'sensorPeople',${policyRows('home_assistant_temperature_person_readers','to_jsonb(policy)','EXISTS(SELECT 1 FROM home_assistant_temperature_display_targets g WHERE g.household_id=d.household_id AND g.display_id=d.id AND g.sensor_id=policy.sensor_id)','policy.sensor_id,policy.person_id')},
   'boardGrants',${policyRows('display_board_read_grants','to_jsonb(policy)','policy.display_id=d.id','policy.display_id')},
+  'planGrants',${policyRows('display_plan_grants','to_jsonb(policy)','policy.display_id=d.id','policy.display_id')},
   'actionPolicy',${policyRows('display_action_policies','to_jsonb(policy)','policy.display_id=d.id','policy.display_id')},
   'actionPeople',${policyRows('display_action_people','to_jsonb(policy)','policy.display_id=d.id','policy.person_id')},
   'actionDisplays',${policyRows('display_action_displays',`jsonb_build_array(policy.recipient_display_id,(SELECT jsonb_build_array(recipient.revoked_at,recipient.credential_expires_at) FROM displays recipient WHERE recipient.id=policy.recipient_display_id AND recipient.household_id=d.household_id))`,'policy.display_id=d.id','policy.recipient_display_id')},
@@ -944,11 +948,12 @@ async function displayAdministrativeResponse(db:DbClient,householdId:string,disp
     FROM displays d JOIN display_setups s ON s.id=d.setup_id AND s.household_id=d.household_id WHERE d.id=$1 AND d.household_id=$2`,[displayId,householdId])).rows[0];
   if(!row)throw new DomainError('NOT_FOUND',404);
   const context=await displayContextFromRow(row,row.credential_hash??'',false,db);
+  const planGrant=(await db.query<{summary_read:boolean;original_read:boolean;revision:number}>(`SELECT summary_read,original_read,revision FROM display_plan_grants WHERE household_id=$1 AND display_id=$2`,[householdId,displayId])).rows[0];
   return{id:row.id,name:row.name,setup_id:row.setup_id,locale:row.locale,theme:row.theme,privacy_mode:row.privacy_mode,external_items_enabled:row.external_items_enabled,revoked_at:row.revoked_at,last_seen_at:row.last_seen_at,created_at:row.created_at,
     profile_person_ids:context.profilePersonIds,birthday_person_ids:context.birthdayPersonIds,
     credentialGeneration:row.credential_generation,birthdayMode:row.birthday_mode,personIdsOverride:row.person_ids_override,localeOverride:row.locale_override,themeOverride:row.theme_override,setupName:row.setup_name,
     setupDefaults:{locale:row.setup_locale,theme:row.setup_theme,personIds:context.setupPersonIds},
-    effective:{locale:row.locale,theme:row.theme,personIds:context.selectedPersonIds},contentReadiness:await displayContentReadiness(db,context)};
+    effective:{locale:row.locale,theme:row.theme,personIds:context.selectedPersonIds},planGrant:planGrant?{summaryRead:planGrant.summary_read,originalRead:planGrant.original_read,revision:planGrant.revision}:null,contentReadiness:await displayContentReadiness(db,context)};
 }
 
 async function defaultDisplaySetup(client:DbClient,householdId:string):Promise<string>{
@@ -1068,6 +1073,7 @@ async function projectionFor(display: DisplayContext,options:{markDelivered?:boo
         AND EXISTS(SELECT 1 FROM display_board_read_grants grant_row JOIN displays device ON device.id=grant_row.display_id AND device.household_id=grant_row.household_id
           JOIN display_setups setup ON setup.id=device.setup_id AND setup.household_id=device.household_id WHERE grant_row.household_id=$1 AND grant_row.display_id=$2 AND grant_row.dinner_read AND device.privacy_mode=false AND ($5::boolean OR setup.cards ? 'dinners'))
       ORDER BY assignment.local_date,assignment.id LIMIT 7`,[display.householdId,display.id,localToday,boardWeekEnd,Boolean(options.preview)])).rows:[];
+  const plans=await planInboxService.displayProjection(display,display.locale,options.preview?options.previewTag:undefined);
   return {
     display: {
       id: display.id, name: label.rows[0]?.display_name, householdName: label.rows[0]?.household_name,
@@ -1082,7 +1088,7 @@ async function projectionFor(display: DisplayContext,options:{markDelivered?:boo
     familyLayout:{enabled:!display.privacyMode&&display.familyLayoutEnabled&&display.cards.includes('family_layout'),
       people:familyProfiles.map((person)=>({id:person.id,displayName:person.display_name,avatarKey:person.avatar_key,colorToken:person.color_token,photo:options.preview?previewPhotoProjection(display.householdId,display.id,person.id,person.photo_revision,options.previewTag??''):displayPhotoProjection(person.id,person.photo_revision)})),
       upcomingBirthdays},
-    cards,schoolActivities,householdBoards:{groceries,dinners,from:localToday,to:boardWeekEnd,readable:boardReadable,writable:boardWritable},...(hub?{hub:options.preview?{...hub,people:(hub.people as Array<Record<string,unknown>>).map((person)=>{const photo=person.photo as {revision?:number}|null;return{...person,photo:previewPhotoProjection(display.householdId,display.id,String(person.id),photo?.revision??null,options.previewTag??'')};})}:hub}:{}),
+    cards,schoolActivities,plans,householdBoards:{groceries,dinners,from:localToday,to:boardWeekEnd,readable:boardReadable,writable:boardWritable},...(hub?{hub:options.preview?{...hub,people:(hub.people as Array<Record<string,unknown>>).map((person)=>{const photo=person.photo as {revision?:number}|null;return{...person,photo:previewPhotoProjection(display.householdId,display.id,String(person.id),photo?.revision??null,options.previewTag??'')};})}:hub}:{}),
     actionAvailability:{newMessage:await displayCanComposeMessage(display),homeAssistantControl:!options.preview&&!display.privacyMode&&display.cards.includes('home_assistant')&&boardActions?.home_assistant_control===true},serverNow:now.toISOString(),generatedAt:now.toISOString(),cacheUntil:hardCache.toISOString(),maxStaleSeconds:900
   };
 }
@@ -1106,6 +1112,7 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
   const normalizePhoto=options.photoNormalizer??normalizeProfilePhoto;
   const media=options.mediaImageNormalizer?new MediaService({normalizer:options.mediaImageNormalizer}):mediaService;
   await app.register(cookie);
+  await app.register(multipart,{attachFieldsToBody:false,limits:{fileSize:PLAN_MAX_BYTES,files:1,fields:3,parts:4,fieldNameSize:40,fieldSize:512,headerPairs:20}});
   app.addHook('onSend',async(request,reply,payload)=>{
     const displayFence=displayResponseFences.get(request);displayResponseFences.delete(request);
     if(displayFence&&['GET','HEAD'].includes(request.method)&&reply.statusCode<400){
@@ -1144,9 +1151,10 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
     if (!origin) {
       const pathname=request.url.split('?',1)[0]??request.url;
       const integrationWrite=request.method==='POST'&&pathname==='/api/v1/integrations/items';
+      const planUpload=request.method==='POST'&&pathname==='/api/v1/plan-inbox';
       const integrationDelete=request.method==='DELETE'&&/^\/api\/v1\/integrations\/items\/[^/]+$/.test(pathname);
       const haMachineWrite=['POST','PATCH','DELETE'].includes(request.method)&&/^\/api\/v1\/ha\/(?:lists\/groceries\/items(?:\/[^/]+)?|messages(?:\/[^/]+(?:\/withdraw)?)?|calendars\/[^/]+\/events(?:\/[^/]+)?)$/.test(pathname);
-      if(integrationWrite||integrationDelete||haMachineWrite)return;
+      if(integrationWrite||integrationDelete||haMachineWrite||planUpload)return;
       if (runtime.secureCookies) throw new DomainError('CSRF_REQUIRED', 403);
       return;
     }
@@ -1169,6 +1177,42 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
     await pool.query('SELECT 1');
     return { status: 'ok', version: 1 };
   });
+
+  app.post('/api/v1/plan-inbox',async(request,reply)=>{
+    await durableRateLimit('plan_upload_ip',request.ip,60,3600);
+    const upload=await planInboxService.authenticate(request.headers.authorization);
+    await durableRateLimit('plan_upload_credential',upload.id,30,3600);
+    await durableRateLimit('plan_upload_household',upload.householdId,120,3600);
+    if(!request.isMultipart())throw new DomainError('VALIDATION_FAILED',400,{reason:'plan_multipart_required'});
+    request.raw.setTimeout?.(60_000);
+    let pdf:Buffer|undefined;const fields=new Map<string,string>();
+    try{
+      for await(const part of request.parts()){
+        if(part.type==='file'){
+          if(part.fieldname!=='file'||pdf)throw new DomainError('VALIDATION_FAILED',400,{reason:'plan_multipart_invalid'});
+          pdf=await part.toBuffer();
+          if(part.file.truncated)throw new DomainError('BAD_REQUEST',413,{reason:'plan_file_too_large',maxBytes:PLAN_MAX_BYTES});
+        }else{
+          if(!['subject','kind','title'].includes(part.fieldname)||fields.has(part.fieldname)||typeof part.value!=='string')throw new DomainError('VALIDATION_FAILED',400,{reason:'plan_multipart_invalid'});
+          fields.set(part.fieldname,part.value);
+        }
+      }
+    }catch(error){if((error as {code?:string}).code==='FST_REQ_FILE_TOO_LARGE')throw new DomainError('BAD_REQUEST',413,{reason:'plan_file_too_large',maxBytes:PLAN_MAX_BYTES});throw error;}
+    const subject=fields.get('subject'),kind=fields.get('kind');if(!pdf||!subject||!kind)throw new DomainError('VALIDATION_FAILED',400,{reason:'plan_fields_required'});
+    const locale=/^en(?:-|,|$)/i.test(request.headers['accept-language']??'')?'en':'nb';
+    const outcome=await planInboxService.upload(upload,{pdf,subject,kind,title:fields.get('title'),locale});
+    reply.header('Cache-Control','private, no-store');return reply.status(outcome.created?201:200).send(outcome.response);
+  });
+
+  app.get('/api/v1/households/:householdId/plan-inbox',async(request,reply)=>{const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.manage');reply.header('Cache-Control','private, no-store');return planInboxService.admin(auth);});
+  app.post('/api/v1/households/:householdId/plan-inbox/upload-credentials',async(request,reply)=>{const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.manage');const body=parse(planUploadCredentialCreateSchema,request.body);await operationRateLimit(request,auth,'plan_upload_credential_create',{account:10,household:20,ip:20,windowSeconds:3600});reply.header('Cache-Control','private, no-store');return reply.status(201).send(await planInboxService.createCredential(auth,body.name));});
+  app.post('/api/v1/households/:householdId/plan-inbox/upload-credentials/:credentialId/revoke',async(request,reply)=>{const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.manage');const body=parse(planUploadCredentialRevokeSchema,request.body);reply.header('Cache-Control','private, no-store');return planInboxService.revokeCredential(auth,params(request).credentialId!,body.expectedRevision);});
+  app.post('/api/v1/households/:householdId/plan-inbox/kinds',async(request,reply)=>{const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.manage');const body=parse(planKindCreateSchema,request.body);reply.header('Cache-Control','private, no-store');return reply.status(201).send(await planInboxService.createKind(auth,body));});
+  app.patch('/api/v1/households/:householdId/plan-inbox/kinds/:kindId',async(request,reply)=>{const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.manage');const body=parse(planKindUpdateSchema,request.body);reply.header('Cache-Control','private, no-store');return planInboxService.updateKind(auth,params(request).kindId!,body);});
+  app.get('/api/v1/households/:householdId/plans',async(request,reply)=>{const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');const locale=/^en(?:-|,|$)/i.test(request.headers['accept-language']??'')?'en':'nb';reply.header('Cache-Control','private, no-store');return planInboxService.list(auth,(request.query??{}) as Record<string,unknown>,locale);});
+  app.get('/api/v1/households/:householdId/plans/:planId',async(request,reply)=>{const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');const locale=/^en(?:-|,|$)/i.test(request.headers['accept-language']??'')?'en':'nb';reply.header('Cache-Control','private, no-store');return planInboxService.get(auth,params(request).planId!,locale);});
+  app.get('/api/v1/households/:householdId/plans/:planId/original',async(request,reply)=>{const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');const result=await planInboxService.originalMember(auth,params(request).planId!);reply.header('Cache-Control','private, no-store').header('Content-Security-Policy',"default-src 'none'; sandbox").header('Content-Disposition','inline; filename="plan.pdf"').header('ETag',result.etag).header('X-Content-Type-Options','nosniff').type('application/pdf');if(request.headers['if-none-match']===result.etag)return reply.status(304).send();return reply.send(result.bytes);});
+  app.delete('/api/v1/households/:householdId/plans/:planId',async(request,reply)=>{const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.manage');const body=parse(planDeleteSchema,request.body);reply.header('Cache-Control','private, no-store');return planInboxService.remove(auth,params(request).planId!,body.expectedRevision);});
 
   const liveE2eEnabled=options.liveE2eEnabled??process.env.SAMVEV_LIVE_E2E_ENABLED==='true';
   app.get('/api/v1/e2e/fixtures/weekly-plan',async(request,reply)=>{
@@ -1661,6 +1705,11 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
     reply.header('Cache-Control','private, no-store').header('ETag',result.etag).header('X-Content-Type-Options','nosniff').type(result.contentType);
     if(result.notModified)return reply.status(304).send();return reply.send(result.bytes);
   });
+  app.get('/api/v1/households/:householdId/displays/:displayId/preview/plans/:planId/original',async(request,reply)=>{
+    const householdId=params(request).householdId!,displayId=params(request).displayId!,selection=parsePreviewContextTag((request.query as Record<string,unknown>).s),auth=await authForHousehold(request,householdId);requireCapability(auth.capabilities,'display.manage');
+    const device=await displayContextForManager(householdId,displayId),candidate={...device,cards:selection.cards,selectedPersonIds:device.personIdsOverride??selection.personIds};
+    const result=await planInboxService.originalDisplay(candidate,params(request).planId!,auth);reply.header('Cache-Control','private, no-store').header('Content-Security-Policy',"default-src 'none'; sandbox").header('Content-Disposition','inline; filename="plan.pdf"').header('ETag',result.etag).header('X-Content-Type-Options','nosniff').type('application/pdf');if(request.headers['if-none-match']===result.etag)return reply.status(304).send();return reply.send(result.bytes);
+  });
   app.get('/api/v1/households/:householdId/media/background',async(request,reply)=>{
     const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');reply.header('Cache-Control','private, no-store');return media.householdBackground(mediaActor(auth));
   });
@@ -1670,6 +1719,7 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
   app.get('/api/v1/display/media',async(request,reply)=>{
     const display=await displayAuth(request);reply.header('Cache-Control','private, no-store');return media.displayProjection({id:display.id,householdId:display.householdId,setupId:display.setupId,privacyMode:display.privacyMode,credentialHash:display.credentialHash});
   });
+  app.get('/api/v1/display/plans/:planId/original',async(request,reply)=>{const display=await displayAuth(request),result=await planInboxService.originalDisplay(display,params(request).planId!);reply.header('Cache-Control','private, no-store').header('Content-Security-Policy',"default-src 'none'; sandbox").header('Content-Disposition','inline; filename="plan.pdf"').header('ETag',result.etag).header('X-Content-Type-Options','nosniff').type('application/pdf');if(request.headers['if-none-match']===result.etag)return reply.status(304).send();return reply.send(result.bytes);});
   app.post('/api/v1/display/media/albums/:albumId/assets',{bodyLimit:14_500_000},async(request,reply)=>{
     const display=await displayAuth(request);await durableRateLimit('media_display_upload_display',display.id,30,3600);await durableRateLimit('media_display_upload_ip',request.ip,60,3600);const body=parse(mediaAssetUploadSchema,request.body);reply.header('Cache-Control','private, no-store');return reply.status(201).send(await media.uploadDisplayAsset({id:display.id,householdId:display.householdId,setupId:display.setupId,privacyMode:display.privacyMode,credentialHash:display.credentialHash},params(request).albumId!,body));
   });
@@ -2499,6 +2549,11 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
       await audit(client,auth,body.revoked === true?'display.revoked':'display.updated','display',params(request).displayId,{privacyMode:body.privacyMode,externalItemsEnabled:body.externalItemsEnabled,profileGrantCount:body.profilePersonIds?.length,birthdayGrantCount:body.birthdayPersonIds?.length,birthdayMode:body.birthdayMode,personOverrideCount:body.personIdsOverride===null?null:body.personIdsOverride?.length});
       return displayAdministrativeResponse(client,auth.householdId,params(request).displayId!);
     });
+  });
+
+  app.patch('/api/v1/households/:householdId/displays/:displayId/plan-grant',async(request)=>{
+    const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'display.manage');const body=parse(displayPlanGrantSchema,request.body),displayId=params(request).displayId!;
+    return transaction(async client=>{const current=(await client.query<{revision:number}>(`SELECT revision FROM display_plan_grants WHERE household_id=$1 AND display_id=$2 FOR UPDATE`,[auth.householdId,displayId])).rows[0];if(!current)throw new DomainError('NOT_FOUND',404);await recheckHouseholdAuth(client,request,auth,'display.manage');if(current.revision!==body.expectedRevision)throw new DomainError('REVISION_CONFLICT',409,{revision:current.revision});const row=(await client.query<{summary_read:boolean;original_read:boolean;revision:number}>(`UPDATE display_plan_grants SET summary_read=$3,original_read=$4,revision=revision+1,updated_at=clock_timestamp() WHERE household_id=$1 AND display_id=$2 RETURNING summary_read,original_read,revision`,[auth.householdId,displayId,body.summaryRead,body.originalRead])).rows[0]!;await audit(client,auth,'display.plan_grant_updated','display',displayId,{summaryRead:row.summary_read,originalRead:row.original_read,revision:row.revision});return{summaryRead:row.summary_read,originalRead:row.original_read,revision:row.revision};});
   });
 
   app.patch('/api/v1/households/:householdId/displays/:displayId/action-policy',async(request)=>{

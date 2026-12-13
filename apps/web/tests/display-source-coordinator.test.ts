@@ -150,3 +150,22 @@ test('request cancellation composition works without AbortSignal.any and removes
     const timeout=requestAbortSignal(2);await new Promise(resolve=>setTimeout(resolve,5));assert.equal(timeout.signal.aborted,true);timeout.dispose();
   }finally{if(original)Object.defineProperty(AbortSignal,'any',original);else delete (AbortSignal as unknown as {any?:unknown}).any;}
 });
+
+test('plan summaries and original links are excluded from offline display storage',async()=>{
+  const realms=sharedRealms(),source=realms.A.read(),value=snapshot('A');
+  value.projection.plans={
+    householdDate:'2026-12-14',nextHouseholdDate:'2026-12-15',originalsAllowed:true,
+    items:[{
+      id:'synthetic-plan',revision:1,title:'Synthetic private plan',
+      kind:{id:'synthetic-kind',key:'ukeplan',builtin:true},subject:{scope:'household'},
+      status:'ready',current:true,period:null,summary:'Synthetic private summary',reminders:[],
+      originalAvailable:true,originalUrl:'/api/v1/display/plans/synthetic-plan/original',
+      createdAt:'2026-12-14T09:00:00Z',retentionUntil:null,processedAt:null,
+    }],
+  };
+  const result=await realms.A.saveProjection(source,value);
+  assert.equal(result.applied,true);
+  assert.ok(!realms.cache()!.includes('Synthetic private'));
+  assert.equal(JSON.parse(realms.cache()!).projection.plans,undefined);
+  assert.equal(value.projection.plans.items.length,1,'the live projection remains available in memory');
+});

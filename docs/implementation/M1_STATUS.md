@@ -1,3 +1,7 @@
+## Local plan inbox follow-up — 2026-12-13
+
+The plan inbox accepts household-scoped PDF uploads, stores originals, extracts text locally and gives displays separate opt-in access to summaries and original files. See [setup and rollback](../PLAN_INBOX.md). The iPhone shortcut and network route require owner verification before rollout.
+
 ## Local calendar connection follow-up — 2026-12-13
 
 The calendar candidate adds Microsoft device-code sign-in beside browser OAuth and promotes the app-free Google ICS path. See [calendar registration and rollback](../CALENDAR_CONNECTIONS.md). Live provider consent and a production rollout remain separate owner steps.

@@ -35,6 +35,7 @@ import "./home-assistant-controls.css";
 import "./member-shell.css";
 import "./round9.css";
 import "./display-board.css";
+import "./plans.css";
 function App() {
   const [prefs, setPrefs, hadStoredPreferences] = usePreferences();
   const [me, setMe] = useState<Me | null>(null);
