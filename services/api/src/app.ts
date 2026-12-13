@@ -17,7 +17,7 @@ import {
   monitorResultReviewSchema, monitorTaskCreateSchema, monitorTaskQualitySchema, monitorTaskRevisionSchema, monitorTaskSubjectsSchema, monitorTaskUpdateSchema,
   integrationConnectionCreateSchema, integrationConnectionRevisionSchema, integrationConnectionUpdateSchema,
   integrationCredentialCreateSchema, integrationCredentialRevokeSchema, integrationItemUpsertSchema, integrationItemWithdrawSchema,
-  calendarConnectionCreateSchema,calendarConnectionRevisionSchema,calendarConnectionDeleteSchema,calendarConnectionDeleteBatchSchema,calendarSyncScheduleSchema,calendarOAuthCompleteSchema,calendarPreviewSchema,calendarSourceUpdateSchema,calendarProviderConfigurationSchema,calendarSourceRefreshSchema,calendarIcsUrlUpdateSchema,
+  calendarConnectionCreateSchema,calendarConnectionRevisionSchema,calendarConnectionDeleteSchema,calendarConnectionDeleteBatchSchema,calendarSyncScheduleSchema,calendarOAuthCompleteSchema,calendarDeviceCodePollSchema,calendarPreviewSchema,calendarSourceUpdateSchema,calendarProviderConfigurationSchema,calendarSourceRefreshSchema,calendarIcsUrlUpdateSchema,
   temperatureSensorDiscoverySchema,temperatureSensorSelectSchema,temperatureSensorUpdateSchema,temperatureSensorRevisionSchema,
   homeAssistantControlDiscoverySchema,homeAssistantControlSelectSchema,homeAssistantControlGrantSchema,homeAssistantControlRevisionSchema,homeAssistantControlDispatchSchema,
   groceryCreateSchema,groceryUpdateSchema,groceryDeleteSchema,dinnerOptionCreateSchema,dinnerOptionUpdateSchema,dinnerAssignmentSchema,displayBoardReadGrantSchema,
@@ -2205,6 +2205,12 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
   });
   app.post('/api/v1/households/:householdId/calendar-connections/:connectionId/oauth/start',async(request)=>{
     const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');await operationRateLimit(request,auth,'calendar_oauth_start',{account:20,household:60,ip:40,windowSeconds:3600});return calendars.startOAuth(auth,params(request).connectionId!,runtime.publicOrigin);
+  });
+  app.post('/api/v1/households/:householdId/calendar-connections/:connectionId/oauth/device/start',async(request,reply)=>{
+    const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');await operationRateLimit(request,auth,'calendar_device_oauth_start',{account:20,household:60,ip:40,windowSeconds:3600});reply.header('Cache-Control','private, no-store').header('Pragma','no-cache').header('Referrer-Policy','no-referrer');return calendars.startMicrosoftDeviceOAuth(auth,params(request).connectionId!);
+  });
+  app.post('/api/v1/households/:householdId/calendar-connections/:connectionId/oauth/device/poll',async(request,reply)=>{
+    const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');await operationRateLimit(request,auth,'calendar_device_oauth_poll',{account:240,household:480,ip:360,windowSeconds:3600});const body=parse(calendarDeviceCodePollSchema,request.body);reply.header('Cache-Control','private, no-store').header('Pragma','no-cache').header('Referrer-Policy','no-referrer');const result=await calendars.pollMicrosoftDeviceOAuth(auth,params(request).connectionId!,body.deviceFlowToken);return result.status==='pending'?result:{...result,connection:await calendars.list(auth)};
   });
   app.patch('/api/v1/households/:householdId/calendar-connections/:connectionId/sources/:sourceId',async(request)=>{
     const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');return{connection:await calendars.updateSource(auth,params(request).connectionId!,params(request).sourceId!,parse(calendarSourceUpdateSchema,request.body))};

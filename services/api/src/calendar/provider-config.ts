@@ -52,14 +52,15 @@ export class CalendarProviderConfigurationService{
       const clientId=typeof parsed.clientId==='string'?parsed.clientId:'';
       if(!clientId||sha(clientId)!==row.client_id_hash)throw new DomainError('AI_CONFIGURATION_INVALID',422,{reason:'calendar_provider_configuration_invalid'});
       if(provider==='home_assistant')return{provider,source:'database',revision:row.revision,clientIdHash:row.client_id_hash!,clientId,origin:normalizeHomeAssistantOrigin(String(parsed.origin??''))};
-      const clientSecret=typeof parsed.clientSecret==='string'?parsed.clientSecret:'';if(!clientSecret)throw new DomainError('AI_CONFIGURATION_INVALID',422,{reason:'calendar_provider_configuration_invalid'});
-      return{provider,source:'database',revision:row.revision,clientIdHash:row.client_id_hash!,clientId,clientSecret,...(provider==='microsoft'?{tenant:tenant(String(parsed.tenant??'common'))}:{})};
+      const clientSecret=typeof parsed.clientSecret==='string'&&parsed.clientSecret?parsed.clientSecret:undefined;
+      if(provider==='google'&&!clientSecret)throw new DomainError('AI_CONFIGURATION_INVALID',422,{reason:'calendar_provider_configuration_invalid'});
+      return{provider,source:'database',revision:row.revision,clientIdHash:row.client_id_hash!,clientId,...(clientSecret?{clientSecret}:{}),...(provider==='microsoft'?{tenant:tenant(String(parsed.tenant??'common'))}:{})};
     }
     if(provider==='home_assistant')throw new DomainError('CONFLICT',409,{reason:'home_assistant_calendar_registration_missing'});
     const prefix=provider==='google'?'SAMVEV_GOOGLE_CALENDAR':'SAMVEV_MICROSOFT_CALENDAR';
     const clientId=process.env[`${prefix}_CLIENT_ID`]?.trim(),clientSecret=process.env[`${prefix}_CLIENT_SECRET`]?.trim();
-    if(!clientId||!clientSecret)throw new DomainError('CONFLICT',409,{reason:`${provider}_calendar_registration_missing`});
-    return{provider,source:'legacy_environment',revision:0,clientIdHash:sha(clientId),clientId,clientSecret,...(provider==='microsoft'?{tenant:tenant(process.env.SAMVEV_MICROSOFT_CALENDAR_TENANT)}:{})};
+    if(!clientId||provider==='google'&&!clientSecret)throw new DomainError('CONFLICT',409,{reason:`${provider}_calendar_registration_missing`});
+    return{provider,source:'legacy_environment',revision:0,clientIdHash:sha(clientId),clientId,...(clientSecret?{clientSecret}:{}),...(provider==='microsoft'?{tenant:tenant(process.env.SAMVEV_MICROSOFT_CALENDAR_TENANT)}:{})};
   }
 
   async readiness(actor:ProviderConfigActor,publicOrigin:string){
@@ -74,18 +75,21 @@ export class CalendarProviderConfigurationService{
         configured:Boolean(runtime),source:row?'database':runtime?.source??'none',revision:row?.revision??runtime?.revision??0,
         redirectUri:calendarCallbackUri(publicOrigin,provider),
         clientIdHint:runtime?nonSecretHint(runtime.clientId):null,
-        ...(provider==='microsoft'?{tenant:runtime?.tenant??null}:{}),
+        ...(provider==='microsoft'?{tenant:runtime?.tenant??null,deviceCodeAvailable:Boolean(runtime&&runtime.tenant==='common'),webAvailable:Boolean(runtime?.clientSecret)}:{}),
         ...(provider==='home_assistant'?{origin:runtime?.origin??null}:{}),
-        scopes:provider==='google'?['openid','email','calendar.calendarlist.readonly','calendar.events.readonly']:provider==='microsoft'?['openid','email','offline_access','Calendars.ReadBasic']:['Home Assistant token scope (instance-defined)']
+        scopes:provider==='google'?['openid','email','calendar.calendarlist.readonly','calendar.events.readonly']:provider==='microsoft'?['Calendars.Read','offline_access','User.Read']:['Home Assistant token scope (instance-defined)']
       };
     }
     return result;
   }
 
-  async update(actor:ProviderConfigActor,provider:RegisteredCalendarProvider,input:{expectedRevision:number;status:'active'|'disabled';clientId?:string;clientSecret?:string;tenant?:string;origin?:string;googleOAuthJson?:unknown},publicOrigin:string){
+  async update(actor:ProviderConfigActor,provider:RegisteredCalendarProvider,input:{expectedRevision:number;status:'active'|'disabled';clientId?:string;clientSecret?:string;clearClientSecret?:boolean;tenant?:string;origin?:string;googleOAuthJson?:unknown},publicOrigin:string){
     if(!actor.capabilities.includes('installation.manage'))throw new DomainError('FORBIDDEN',403);
+    if(input.clearClientSecret&&provider!=='microsoft'||input.clearClientSecret&&input.clientSecret!==undefined)throw new DomainError('VALIDATION_FAILED',400,{reason:'calendar_provider_configuration_invalid'});
     const legacyClientId=provider==='google'?process.env.SAMVEV_GOOGLE_CALENDAR_CLIENT_ID?.trim():provider==='microsoft'?process.env.SAMVEV_MICROSOFT_CALENDAR_CLIENT_ID?.trim():undefined;
     const legacyClientIdHash=legacyClientId?sha(legacyClientId):null;
+    let existingRuntime:ProviderRuntimeConfig|undefined;
+    if(provider==='microsoft'&&input.clientSecret===undefined&&!input.clearClientSecret){try{existingRuntime=await this.resolve(actor.installationId,'microsoft');}catch{/* a missing or damaged registration has no secret to preserve */}}
     let config:Record<string,string>|undefined,clientIdHash:string|null=null;
     if(input.status==='active'){
       if(provider==='google'){
@@ -95,9 +99,14 @@ export class CalendarProviderConfigurationService{
           if(typeof web.auth_uri!=='string'||!GOOGLE_AUTH_ENDPOINTS.has(web.auth_uri)||typeof web.token_uri!=='string'||!GOOGLE_TOKEN_ENDPOINTS.has(web.token_uri)||typeof web.client_id!=='string'||typeof web.client_secret!=='string'||!Array.isArray(redirects)||redirects.some((value)=>typeof value!=='string')||!redirects.includes(calendarCallbackUri(publicOrigin,'google')))throw new DomainError('VALIDATION_FAILED',400,{reason:'google_oauth_configuration_mismatch'});
           config={clientId:web.client_id.trim(),clientSecret:web.client_secret.trim()};
         }else config={clientId:input.clientId?.trim()??'',clientSecret:input.clientSecret?.trim()??''};
-      }else if(provider==='microsoft')config={clientId:input.clientId?.trim()??'',clientSecret:input.clientSecret?.trim()??'',tenant:tenant(input.tenant)};
+      }else if(provider==='microsoft'){
+        const clientId=input.clientId?.trim()??'',microsoftTenant=tenant(input.tenant),preservedSecret=existingRuntime?.clientId===clientId?existingRuntime.clientSecret:undefined;
+        const clientSecret=input.clientSecret?.trim()??preservedSecret;
+        if(!clientSecret&&microsoftTenant!=='common')throw new DomainError('VALIDATION_FAILED',400,{reason:'microsoft_device_code_requires_common_tenant'});
+        config={clientId,...(clientSecret?{clientSecret}:{}),tenant:microsoftTenant};
+      }
       else {const origin=normalizeHomeAssistantOrigin(input.origin??'');config={clientId:publicOrigin,origin};}
-      if(!config.clientId||config.clientId.length>1000||(provider!=='home_assistant'&&(!config.clientSecret||config.clientSecret.length>4000)))throw new DomainError('VALIDATION_FAILED',400,{reason:'calendar_provider_configuration_invalid'});
+      if(!config.clientId||config.clientId.length>1000||(provider==='google'&&(!config.clientSecret||config.clientSecret.length>4000))||(config.clientSecret?.length??0)>4000)throw new DomainError('VALIDATION_FAILED',400,{reason:'calendar_provider_configuration_invalid'});
       clientIdHash=sha(config.clientId);
     }
     const ciphertext=config?await this.vault.encrypt(aad(actor.installationId,provider),JSON.stringify(config)):null;
@@ -110,6 +119,7 @@ export class CalendarProviderConfigurationService{
       const unknownLegacyCredentials=!current&&!legacyClientIdHash&&Boolean((await client.query(`SELECT 1 FROM calendar_connections connection JOIN households household ON household.id=connection.household_id WHERE household.installation_id=$1 AND connection.provider=$2 AND connection.disconnected_at IS NULL AND connection.credential_ciphertext IS NOT NULL LIMIT 1`,[actor.installationId,provider])).rowCount);
       const revision=(current?.revision??0)+1;
       await client.query(`INSERT INTO installation_calendar_provider_configs(installation_id,provider,status,config_ciphertext,client_id_hash,revision,updated_by_account_id) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(installation_id,provider) DO UPDATE SET status=EXCLUDED.status,config_ciphertext=EXCLUDED.config_ciphertext,client_id_hash=EXCLUDED.client_id_hash,revision=EXCLUDED.revision,updated_by_account_id=EXCLUDED.updated_by_account_id,updated_at=clock_timestamp()`,[actor.installationId,provider,input.status,ciphertext,clientIdHash,revision,actor.accountId]);
+      await client.query(`DELETE FROM calendar_oauth_sessions oauth USING calendar_connections connection,households household WHERE oauth.connection_id=connection.id AND household.id=connection.household_id AND household.installation_id=$1 AND connection.provider=$2 AND oauth.flow_kind='device_code'`,[actor.installationId,provider]);
       await client.query(`UPDATE calendar_oauth_sessions oauth SET consumed_at=COALESCE(consumed_at,clock_timestamp()),completion_hash=NULL,authorization_code_ciphertext=NULL FROM calendar_connections connection JOIN households household ON household.id=connection.household_id WHERE oauth.connection_id=connection.id AND household.installation_id=$1 AND connection.provider=$2 AND oauth.consumed_at IS NULL`,[actor.installationId,provider]);
       // A locked database row is always authoritative, even if its encrypted
       // payload is damaged. Legacy environment values are consulted only when

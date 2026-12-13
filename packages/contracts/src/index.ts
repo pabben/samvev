@@ -449,6 +449,7 @@ export const homeAssistantControlDispatchSchema=z.object({
 export const calendarConnectionRevisionSchema=z.object({expectedRevision:z.number().int().positive()}).strict();
 export const calendarSyncScheduleSchema=z.object({expectedRevision:z.number().int().positive(),syncIntervalMinutes:z.union([z.literal(5),z.literal(15),z.literal(30)])}).strict();
 export const calendarOAuthCompleteSchema=z.object({completionToken:z.string().min(32).max(256)}).strict();
+export const calendarDeviceCodePollSchema=z.object({deviceFlowToken:z.string().min(32).max(256)}).strict();
 export const calendarPreviewSchema=z.object({expectedSourceRevision:z.number().int().positive(),syncWindowDays:z.object({past:z.number().int().min(0).max(31),future:z.number().int().min(1).max(366)}).strict().optional()}).strict();
 export const calendarConnectionDeleteSchema=z.object({expectedRevision:z.number().int().positive()}).strict();
 export const calendarConnectionDeleteBatchSchema=z.object({connections:z.array(z.object({id:uuidSchema,expectedRevision:z.number().int().positive()}).strict()).min(1).max(12)}).strict().superRefine((value,ctx)=>{if(new Set(value.connections.map(row=>row.id)).size!==value.connections.length)ctx.addIssue({code:'custom',path:['connections'],message:'duplicate_calendar_connection'});});
@@ -457,6 +458,7 @@ export const calendarProviderConfigurationSchema=z.object({
   status:z.enum(['active','disabled']),
   clientId:z.string().trim().min(1).max(1000).optional(),
   clientSecret:z.string().trim().min(1).max(4000).optional(),
+  clearClientSecret:z.boolean().optional(),
   tenant:z.string().trim().min(1).max(100).optional(),
   origin:z.string().url().max(2048).optional(),
   googleOAuthJson:z.unknown().optional()
