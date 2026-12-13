@@ -348,6 +348,10 @@ test("member, display, preview and original PDF scopes are server enforced", asy
     headers: { cookie: memberCookie },
   });
   assert.equal(ownOriginal.statusCode, 200, ownOriginal.body);
+  assert.equal(
+    ownOriginal.headers["content-security-policy"],
+    "default-src 'none'; sandbox",
+  );
   const otherKind = (
     await pool.query<{ id: string }>(
       `SELECT id FROM plan_kinds WHERE household_id=$1 AND key='other'`,
@@ -429,6 +433,10 @@ test("member, display, preview and original PDF scopes are server enforced", asy
   assert.equal(original.statusCode, 200, original.body);
   assert.equal(original.headers["content-type"], "application/pdf");
   assert.equal(original.headers["x-content-type-options"], "nosniff");
+  assert.equal(
+    original.headers["content-security-policy"],
+    "default-src 'none'; sandbox",
+  );
   const selection = {
       cards: ["plans"],
       familyLayoutEnabled: true,
@@ -443,15 +451,15 @@ test("member, display, preview and original PDF scopes are server enforced", asy
     },
     tag = Buffer.from(JSON.stringify(selection)).toString("base64url"),
     previewUrl = `/api/v1/households/${householdId}/displays/${displayId}/preview/plans/${projectedPlan.id}/original?s=${tag}`;
+  const previewOriginal = await app.inject({
+    method: "GET",
+    url: previewUrl,
+    headers: { cookie: adminCookie },
+  });
+  assert.equal(previewOriginal.statusCode, 200, previewOriginal.body);
   assert.equal(
-    (
-      await app.inject({
-        method: "GET",
-        url: previewUrl,
-        headers: { cookie: adminCookie },
-      })
-    ).statusCode,
-    200,
+    previewOriginal.headers["content-security-policy"],
+    "default-src 'none'; sandbox",
   );
   const revokeOriginal = await app.inject({
     method: "PATCH",

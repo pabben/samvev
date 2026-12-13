@@ -1125,6 +1125,9 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
     const displayDocument=displayEmbeddable&&['GET','HEAD'].includes(request.method)&&isDisplayDocumentPath(documentPath);
     if(displayDocument)reply.removeHeader('X-Frame-Options');
     applyBrowserSecurityHeaders(reply,displayDocument?displayDocumentHeaders:responseSecurityHeaders);
+    const planOriginalPath=/^\/api\/v1\/(?:display\/plans\/[^/]+|households\/[^/]+\/(?:plans\/[^/]+|displays\/[^/]+\/preview\/plans\/[^/]+))\/original$/.test(documentPath);
+    const responseType=String(reply.getHeader('content-type')??'').toLowerCase();
+    if(planOriginalPath&&responseType.startsWith('application/pdf'))reply.header('Content-Security-Policy',"default-src 'none'; sandbox");
     return payload;
   });
   const projectionEvents=new ProjectionEventFanout();

@@ -130,3 +130,9 @@ CREATE TRIGGER displays_plan_grant AFTER INSERT ON displays FOR EACH ROW EXECUTE
 CREATE TRIGGER plans_projection_notify AFTER INSERT OR UPDATE OR DELETE ON plans FOR EACH ROW EXECUTE FUNCTION notify_display_projection();
 CREATE TRIGGER display_plan_grants_projection_notify AFTER INSERT OR UPDATE OR DELETE ON display_plan_grants FOR EACH ROW EXECUTE FUNCTION notify_display_projection();
 
+ALTER TABLE display_setups DROP CONSTRAINT display_setups_cards_check;
+ALTER TABLE display_setups ADD CONSTRAINT display_setups_cards_check
+  CHECK (jsonb_typeof(cards)='array' AND jsonb_array_length(cards)<=15);
+ALTER TABLE display_setups DROP CONSTRAINT display_setups_card_order_check;
+ALTER TABLE display_setups ADD CONSTRAINT display_setups_card_order_check
+  CHECK (jsonb_typeof(card_order)='array' AND jsonb_array_length(card_order)<=15);
