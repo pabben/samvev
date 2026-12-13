@@ -87,7 +87,8 @@ export function createDisplaySourceCoordinator(store:DisplaySourceStorage,lock:D
         const id=value.projection.display.id;
         if(typeof id!=='string'||!id||id.length>80)throw unavailable();
         const event=expected?.kind==='authorized'&&expected.displayId===id?expected:publish('authorized',id,expected);
-        const cacheValue=JSON.stringify({...value,sourceEpoch:event.epoch});
+        const {plans: _plans, ...projection} = value.projection;
+        const cacheValue=JSON.stringify({...value,projection,sourceEpoch:event.epoch});
         store.writeCache(cacheValue);return{applied:true,event,cacheValue};
       });
     },

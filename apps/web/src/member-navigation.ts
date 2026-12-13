@@ -1,4 +1,4 @@
-export type MemberTab = 'home'|'calendar'|'messages'|'people'|'more'|'displays'|'integrations'|'monitors'|'ai';
+export type MemberTab = 'home'|'calendar'|'messages'|'people'|'more'|'displays'|'integrations'|'plans'|'monitors'|'ai';
 export type PrimaryMemberTab = 'home'|'calendar'|'messages'|'people'|'more';
 export function primaryMemberTab(tab:MemberTab):PrimaryMemberTab {
  return tab==='home'||tab==='calendar'||tab==='messages'||tab==='people'?tab:'more';
@@ -8,7 +8,7 @@ export function initialMemberTab(url:string):MemberTab {
  const parsed=new URL(url,'https://samvev.invalid');
  if(parsed.pathname==='/integrations'||new URLSearchParams(parsed.hash.slice(1)).has('calendar-oauth'))return 'integrations';
  const value=parsed.searchParams.get('tab');
- return (['home','calendar','messages','people','more','displays','integrations','monitors','ai'] as const).includes(value as MemberTab)?value as MemberTab:'home';
+ return (['home','calendar','messages','people','more','displays','integrations','plans','monitors','ai'] as const).includes(value as MemberTab)?value as MemberTab:'home';
 }
 
 /** Member pages share the root route; Home has no redundant tab parameter. */
