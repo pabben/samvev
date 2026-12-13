@@ -32,13 +32,13 @@ try {
       const box=(selector:string)=>{const rect=document.querySelector(selector)!.getBoundingClientRect();return {top:rect.top,bottom:rect.bottom,height:rect.height}};
       const title=document.querySelector<HTMLElement>('.hub-all-day .hub-item-title strong');
       const identities=Array.from(document.querySelectorAll<HTMLElement>('.hub-person-identity')).map(node=>{const rect=node.getBoundingClientRect();return {top:rect.top,bottom:rect.bottom,height:rect.height}});
-      return {message:box('.hub-messages'),photo:box('.hub-display-photo'),today:box('.hub-today'),people:box('.hub-person-section'),identities,title:title?{text:title.textContent,bottom:title.getBoundingClientRect().bottom,clientHeight:title.clientHeight,scrollHeight:title.scrollHeight,clientWidth:title.clientWidth,scrollWidth:title.scrollWidth}:null};
+      return {message:box('.hub-messages'),photo:box('.hub-display-photo'),today:box('.hub-today'),people:box('.hub-family-footer'),identities,title:title?{text:title.textContent,bottom:title.getBoundingClientRect().bottom,clientHeight:title.clientHeight,scrollHeight:title.scrollHeight,clientWidth:title.clientWidth,scrollWidth:title.scrollWidth}:null};
     });
     assert.ok(dimensions.message.bottom<=736,`${theme}/${empty}: message fits with 16px bottom margin: ${JSON.stringify(dimensions)}`);
     assert.ok(dimensions.photo.bottom<=736,`${theme}/${empty}: photo fits`);
     assert.ok(Math.abs(dimensions.message.bottom-dimensions.photo.bottom)<1,'message and photo share a bottom edge');
     assert.ok(dimensions.identities.every(rect=>rect.height>=44),'all six person targets remain at least 44px high');
-    assert.ok(dimensions.identities.every(rect=>rect.top>=dimensions.people.top&&rect.bottom<=dimensions.people.bottom-16),'all six complete person targets fit with at least 16px bottom inset');
+    assert.ok(dimensions.identities.every(rect=>rect.top>=dimensions.people.top&&rect.bottom<=dimensions.people.bottom+1),'all six complete person targets fit inside the family roster');
     if(!empty){
       assert.equal(dimensions.title!.text,closureTitle);
       assert.ok(dimensions.title!.clientHeight>=dimensions.title!.scrollHeight,'full all-day title height is visible');

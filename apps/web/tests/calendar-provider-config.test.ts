@@ -123,12 +123,13 @@ test('actual Family Hub member/display timelines and compact person summaries re
    const markup=renderToStaticMarkup(createElement(LocaleProvider,{locale:'en',children:createElement(FamilyHub,{people,items:[staleItem],messages:[],zone:'Europe/Oslo',householdName:'Synthetic',now:Date.parse('2030-01-02T10:00:00Z'),display})}));
    assert.ok(markup.includes('data-calendar-freshness="stale"'),`${width}x${height} ${dark} ${display}`);
    assert.match(markup,/data-hub-detail="synthetic-event"[^>]*><strong>Synthetic practice<span class="calendar-stale/);
-   if(dark&&width===1920&&height===752)assert.match(markup,/hub-person-activity[\s\S]*?Synthetic practice<span class="calendar-stale/);
   }
  }
+ const peopleOnly=renderToStaticMarkup(createElement(LocaleProvider,{locale:'en',children:createElement(FamilyHub,{people,items:[staleItem],messages:[],zone:'Europe/Oslo',householdName:'Synthetic',now:Date.parse('2030-01-02T10:00:00Z'),display:true,displayCompactPeople:true,displaySections:{today:false,tomorrow:false,people:true,week:false}})}));
+ assert.match(peopleOnly,/hub-person-activity[\s\S]*?Synthetic practice<span class="calendar-stale/);
 });
 
-test('actual shared person previews and detail cards label all-day dates instead of a shifted midnight clock',()=>{
+test('actual shared day rows and detail cards label all-day dates instead of a shifted midnight clock',()=>{
  Object.defineProperty(globalThis,'document',{configurable:true,value:{documentElement:{dataset:{theme:'light'}}}});
  Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:()=>({matches:false})});
  const allDay={...staleItem,publishAt:'2026-10-21T00:00:00Z',startsAt:'2026-10-22T00:00:00Z',endsAt:'2026-10-23T00:00:00Z',expiresAt:'2026-10-24T00:00:00Z',metadata:{...staleItem.metadata,allDay:true}};
@@ -136,7 +137,7 @@ test('actual shared person previews and detail cards label all-day dates instead
  for(const locale of ['nb','en'] as const)for(const display of [false,true]){
   const markup=renderToStaticMarkup(createElement(LocaleProvider,{locale,children:createElement(FamilyHub,{people,items:[allDay],messages:[],zone:'Europe/Oslo',householdName:'Synthetic',now:Date.parse('2026-10-22T12:00:00Z'),display})}));
   const label=locale==='nb'?'Hele dagen':'All day';
-  assert.match(markup,new RegExp(`<small><span class="sr-only">${label} </span>[^<]*22`));assert.doesNotMatch(markup,/<small>[^<]*02[:.]00/);
+  assert.match(markup,new RegExp(`class="hub-all-day"[^>]*><time[^>]*><span class="sr-only">${label}</span></time>[\\s\\S]*?22`));assert.doesNotMatch(markup,/<time[^>]*>[^<]*02[:.]00/);
   const detail=renderToStaticMarkup(createElement(LocaleProvider,{locale,children:createElement(ItemCard,{item:allDay,people,zone:'America/Los_Angeles',display})}));
   assert.match(detail,new RegExp(`<time[^>]*><span class="sr-only">${label} </span>[^<]*22`));assert.doesNotMatch(detail,/<time[^>]*>[^<]*(?:21|23|02:00|17:00)/);
  }

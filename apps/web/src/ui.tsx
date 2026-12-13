@@ -136,6 +136,10 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
       </>
     ),
     check: <path d="m5 12 4 4L19 6" />,
+    light: <><path d="M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 2H9s0-1-1-2Z"/></>,
+    temperature: <><path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0ZM12 7v10"/><circle cx="12" cy="18" r="1"/></>,
+    school: <><path d="m2 8 10-5 10 5-10 5-10-5Zm4 3v6c4 3 8 3 12 0v-6M22 8v8"/></>,
+    weather: <><path d="M8 17H6a4 4 0 1 1 1-8 5 5 0 0 1 9 2h1a3 3 0 1 1 0 6H8Z"/><path d="M18 3v2m3 2h2M18 7l2-2"/></>,
     lock: <><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></>,
     close: <path d="m6 6 12 12M6 18 18 6" />,
     sun: (

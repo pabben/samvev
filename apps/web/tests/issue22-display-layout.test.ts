@@ -49,14 +49,14 @@ test('member contextual days keep school, birthday and meals while omitting a mi
     const markup=displayFixture({theme,member:true,mobile,empty:true,birthday:true});
     const today=markup.match(/<section[^>]*data-hub-scope="today"[\s\S]*?<\/section>/)![0];
     assert.match(today,/data-context-only="true"/);
-    assert.match(today,/Syntetisk skolepåminnelse/);
     assert.match(today,/Taco/);
     assert.match(today,/hub-birthday-row/);
     assert.doesNotMatch(today,/class="hub-count"/);
-    const tomorrow=markup.match(/<section[^>]*data-hub-scope="tomorrow"[\s\S]*?<\/section>/)![0];
-    assert.match(tomorrow,/Synthetic class trip tomorrow/);
-    assert.match(tomorrow,/hub-school-freshness/,'actual unknown-freshness markup remains in the regression fixture');
-    assert.match(tomorrow,/Bring synthetic lunch/,'actual school action markup remains before the meal');
+    const school=markup.match(/<section[^>]*data-hub-scope="school"[\s\S]*?<\/section>/)![0];
+    assert.match(school,/Syntetisk skolepåminnelse/);
+    assert.match(school,/Synthetic class trip tomorrow/);
+    assert.match(school,/hub-school-freshness/,'actual unknown-freshness markup remains in the regression fixture');
+    assert.match(school,/Bring synthetic lunch/,'school card preserves the actual action');
     assert.equal((markup.match(mobile?/data-hub-detail-kind="person"/g:/data-review-private="person-card"/g)??[]).length,6);
   }
 });

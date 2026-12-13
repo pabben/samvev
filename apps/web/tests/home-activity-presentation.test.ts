@@ -260,7 +260,9 @@ test("school person summaries expire from the server deadline while day history 
   assert.match(before,/Synthetic school activity/);
   assert.match(after,/Synthetic school activity/,"the ended day-history row stays understandable without a reload");
   assert.match(after,/hub-ended-label/);
-  const personCard=after.match(/<article class="hub-person[^"]*"[^>]*data-person-id="school-person"[^>]*data-review-private="person-card">([\s\S]*?)<\/article>/)?.[1]??"";
+  const history=after.match(/<section[^>]*data-hub-scope="school"[\s\S]*?<\/section>/)?.[0]??"";
+  assert.match(history,/Synthetic school activity/);
+  const personCard=after.match(/<button[^>]*id="hub-person-school-person"[^>]*>([\s\S]*?)<\/button>/)?.[1]??"";
   assert.ok(personCard,"the current-person card must be present for the expiry assertion");
   assert.doesNotMatch(personCard,/Synthetic school activity/,"expired school work leaves the current-person summary");
 });

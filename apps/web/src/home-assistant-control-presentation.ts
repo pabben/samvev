@@ -27,6 +27,12 @@ export function homeAssistantStateKey(status:'current'|'unknown'|'unavailable'){
   return status==='current'?'homeAssistantStateCurrent':status==='unavailable'?'homeAssistantStateUnavailable':'homeAssistantStateUnknown';
 }
 
+/** Localize exact provider state codes without inferring a physical state. */
+export function homeAssistantReportedStateKey(state:string|null|undefined){
+  const labels={on:'homeAssistantStateOn',off:'homeAssistantStateOff',open:'homeAssistantStateOpen',closed:'homeAssistantStateClosed',opening:'homeAssistantStateOpening',closing:'homeAssistantStateClosing'} as const;
+  return state&&Object.prototype.hasOwnProperty.call(labels,state)?labels[state as keyof typeof labels]:undefined;
+}
+
 export function homeAssistantGrantReplacement(personGrants:HomeAssistantGrant[],displayGrants:HomeAssistantDisplayGrant[]){
   return{
     personGrants:personGrants.filter(grant=>grant.canRead).map(grant=>({personId:grant.personId,canRead:true as const,actions:[...grant.actions]})),

@@ -54,12 +54,17 @@ const today=todayAndTomorrow.rows[0].today.toISOString().slice(0,10),tomorrow=to
 const expectedCurrentWeekDates=(()=>{const start=new Date(`${today}T00:00:00.000Z`),count=(7-start.getUTCDay())%7+1;return Array.from({length:count},(_,index)=>new Date(start.getTime()+index*86400000).toISOString().slice(0,10))})();
 const assertCurrentWeek=async(surface)=>{const days=surface.locator('[data-testid="home-activity-week"] .hub-week-day > h3 time[datetime]');await days.first().waitFor({timeout:10000});const dates=await days.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('datetime')));assert.deepEqual(dates,expectedCurrentWeekDates,'current week must show household-local today through Sunday, including empty days');};
 const assertSchoolDinnerSeparation=async(surface)=>{
+ const school=surface.locator('.hub-school');
+ await school.getByText('Synthetic class trip tomorrow',{exact:true}).waitFor({state:'visible',timeout:15000});
+ assert.equal(await surface.locator('.hub-day .hub-school-activity').count(),0,'school has its own card instead of repeating in either day card');
+ const schoolBox=await school.boundingBox();
  for(const day of ['today','tomorrow']){
-   const school=surface.locator(`.hub-${day} .hub-day-school .hub-school-activity`).last();
    const dinner=surface.locator(`.hub-${day} .hub-day-dinner`).first();
-   if(!await school.count()||!await dinner.count())continue;
-   const schoolBox=await school.boundingBox(),dinnerBox=await dinner.boundingBox();
-   assert.ok(schoolBox&&dinnerBox&&schoolBox.y+schoolBox.height+2<=dinnerBox.y,`${day} school content must finish before dinner begins`);
+   if(!await dinner.count())continue;
+   const dinnerBox=await dinner.boundingBox();
+   assert.ok(schoolBox&&dinnerBox&&(schoolBox.x>=dinnerBox.x+dinnerBox.width||
+     schoolBox.y>=dinnerBox.y+dinnerBox.height||dinnerBox.y>=schoolBox.y+schoolBox.height),
+     `${day} dinner and school card do not overlap`);
  }
 };
 const tomorrowEvent=await id("INSERT INTO monitor_events(household_id,task_id,event_key,event_date,event_time,event_type,description,actions,evidence,confidence,source_fingerprint,message_id,school_expires_at) VALUES($1,$2,'synthetic-proof-tomorrow',$3,'08:15','preparation','Synthetic class trip tomorrow','[\"Bring synthetic lunch\",\"Wear a rain jacket\"]',$4,0.94,'synthetic-proof-tomorrow-fingerprint',$5,clock_timestamp()+interval '3 days') RETURNING id",[household,task,tomorrow,JSON.stringify({sourceUrl:'https://school.test.invalid/tomorrow',quote:'Synthetic class trip details'}),message]);
@@ -223,8 +228,8 @@ async function captureVisualEvidence({admin,old,screen,denied,adminCtx,db,househ
    assert.deepEqual([...new Set(names)].sort(),expectedHomePeople,'member Home visibly renders exactly the six primary synthetic people at this viewport');
  };
  const assertReadablePeople=async surface=>{
-   const boxes=await surface.locator('.hub-person-section .hub-person-name > strong').evaluateAll(nodes=>nodes.map(node=>{
-     const name=node.getBoundingClientRect(),card=node.closest('.hub-person-section').getBoundingClientRect();
+   const boxes=await surface.locator('.hub-family-footer .hub-person-name > strong, .hub-family-footer .hub-person-identity > strong').evaluateAll(nodes=>nodes.map(node=>{
+     const name=node.getBoundingClientRect(),card=node.closest('.hub-family-footer').getBoundingClientRect();
      return {width:Math.round(name.width),inside:name.top>=card.top&&name.bottom<=card.bottom};
    }));
    assert.equal(boxes.length,6,'all six person names remain present');
@@ -232,7 +237,7 @@ async function captureVisualEvidence({admin,old,screen,denied,adminCtx,db,househ
  };
  const assertPairedActivitiesReady=async(page,{preview=false,stableWindowMs=500}={})=>{
    const todayCard=page.locator('.hub-today'),tomorrowCard=page.locator('.hub-tomorrow');
-   await page.locator('.hub-person-section').getByText('Synthetic school activity').waitFor({state:'visible',timeout:15000});
+   await page.locator('.hub-school').getByText('Synthetic school activity').waitFor({state:'visible',timeout:15000});
    await todayCard.getByText('Synthetic veggie tacos',{exact:true}).waitFor({state:'visible',timeout:15000});
    await tomorrowCard.getByText('Synthetic tomato pasta',{exact:true}).waitFor({state:'visible',timeout:15000});
    const deadline=Date.now()+4000;
@@ -318,7 +323,7 @@ async function captureVisualEvidence({admin,old,screen,denied,adminCtx,db,househ
    assert.ok(await preview.getByText('Synthetic adult',{exact:true}).count()>=1,'admin preview has loaded synthetic people');
    for(const surface of [preview,screen.locator('body')]) {
      assert.equal(await surface.getByText('Synthetic school notice',{exact:true}).count(),0,'school notice stays out of family message cards in live UI and preview');
-     assert.ok(await surface.locator('.hub-person-section').getByText('Synthetic school activity').count()>=1,'school activity appears in the authorized person summary');
+     assert.ok(await surface.locator('.hub-school').getByText('Synthetic school activity').count()>=1,'school activity appears in the authorized school card');
      assert.ok(await surface.locator('.hub-message .avatar img').count()>=1,'authorized message author has a local illustrated avatar');
      assert.equal(await surface.getByText('Synthetic evening landscape',{exact:true}).count(),1,'granted synthetic landscape image is visible');
      assert.equal(await surface.locator('.media-slide img').count(),1,'synthetic album image loaded through the isolated media API');
@@ -340,7 +345,7 @@ async function captureVisualEvidence({admin,old,screen,denied,adminCtx,db,househ
      await screen.setViewportSize({width,height});
      await screen.locator('.family-hub').waitFor();
      await assertPairedActivitiesReady(screen);
-     if(width>=651) { await screen.locator('.hub-person-section').waitFor();assert.equal(await screen.locator('.hub-person-section').getByText('Synthetic child four',{exact:true}).count(),1,'paired display screenshot has loaded all synthetic people'); await assertReadablePeople(screen); }
+     if(width>=651) { await screen.locator('.hub-family-footer').waitFor();assert.equal(await screen.locator('.hub-family-footer').getByText('Synthetic child four',{exact:true}).count(),1,'paired display screenshot has loaded all synthetic people'); await assertReadablePeople(screen); }
      else assert.equal(await screen.locator('.hub-hero').count(),1,'mobile display screenshot has loaded the paired display hub');
      assert.equal((await db.query('SELECT theme FROM display_setups WHERE id=$1',[setup])).rows[0].theme,theme);
      const displayFile=`paired-display-${theme}-${size}.png`;
@@ -349,7 +354,7 @@ async function captureVisualEvidence({admin,old,screen,denied,adminCtx,db,househ
      await previewPage.setViewportSize({width,height});
      await previewPage.getByLabel('Retning for forhåndsvisning').selectOption(width>height?'landscape':'portrait');
      await preview.waitFor();
-     if(width>=651) { await preview.locator('.hub-person-section').waitFor();assert.equal(await preview.locator('.hub-person-section').getByText('Synthetic child four',{exact:true}).count(),1,'admin preview screenshot has loaded all synthetic people'); await assertReadablePeople(preview); }
+     if(width>=651) { await preview.locator('.hub-family-footer').waitFor();assert.equal(await preview.locator('.hub-family-footer').getByText('Synthetic child four',{exact:true}).count(),1,'admin preview screenshot has loaded all synthetic people'); await assertReadablePeople(preview); }
      else assert.equal(await preview.locator('.hub-hero').count(),1,'mobile admin preview screenshot has loaded its display hub');
      if(width<=640) {
        const dayGeometry=await preview.locator('.family-hub').evaluate(node=>{const today=node.querySelector('.hub-today')?.getBoundingClientRect(),tomorrow=node.querySelector('.hub-tomorrow')?.getBoundingClientRect();return today&&tomorrow?{todayWidth:today.width,todayBottom:today.bottom,tomorrowWidth:tomorrow.width,tomorrowTop:tomorrow.top}:null});
@@ -507,7 +512,7 @@ try {
  assert.equal(previewToday[0].id,schoolEvent);
  const tomorrowDay=await screen.evaluate(async date=>{const response=await fetch(`/api/v1/display/activities?from=${date}&to=${date}&limit=50`);return {status:response.status,body:await response.json()};},tomorrow);
  assert.equal(tomorrowDay.status,200,JSON.stringify({tomorrow,body:tomorrowDay.body}));assert.ok(tomorrowDay.body.activities.some(activity=>activity.id===tomorrowEvent),'tomorrow contains its synthetic school trip');
- await screen.locator('.hub-person-section').waitFor();
+ await screen.locator('.hub-family-footer').waitFor();
  await admin.locator('dialog button.button').filter({hasText:'Lukk'}).click();
  await admin.locator('summary').filter({hasText:'Datatilgang'}).click();
  await admin.getByRole('button',{name:'Forhåndsvis denne skjermen'}).click();
@@ -518,8 +523,8 @@ try {
  await screen.getByText('Synthetic tomatoes',{exact:true}).waitFor({state:'visible'});
  await previewDom.getByText('Synthetic pantry item',{exact:true}).waitFor({state:'visible'});
  for(const name of ['Synthetic adult','Synthetic adult two','Synthetic child one','Synthetic child two','Synthetic child three','Synthetic child four']) {
-   assert.equal(await previewDom.locator('.hub-person-section').getByText(name,{exact:true}).count(),1,`preview renders one selected roster card for ${name}`);
-   assert.equal(await screen.locator('.hub-person-section').getByText(name,{exact:true}).count(),1,`display renders one selected roster card for ${name}`);
+   assert.equal(await previewDom.locator('.hub-family-footer').getByText(name,{exact:true}).count(),1,`preview renders one selected roster card for ${name}`);
+   assert.equal(await screen.locator('.hub-family-footer').getByText(name,{exact:true}).count(),1,`display renders one selected roster card for ${name}`);
  }
  assert.ok(await previewDom.locator('.hub-message').getByText('Synthetic adult').count()>=1,'preview renders the separate author identity');
  assert.ok(await screen.locator('.hub-message').getByText('Synthetic adult').count()>=1,'display renders the separate author identity');
@@ -532,9 +537,9 @@ try {
    assert.equal(await surface.locator(tomorrowSelector).evaluate(element=>element.textContent?.includes('Synthetic tomato pasta')??false),true,'authorized paired display reads tomorrow\'s synthetic dinner');
    assert.equal(await surface.getByText('Denne tavlen er ikke delt med skjermen.',{exact:true}).count(),0,'authorized paired display has no board denial fallback');
    assert.ok(await surface.getByText('Kalenderinnhold er slått av for denne skjermen. Slå det på under Datatilgang.',{exact:true}).count()<=1,'no duplicate calendar warning');
-   assert.ok(await surface.locator('.hub-person-section').getByText('Synthetic school activity').count()>=1,'school activity appears in the rendered person summary');
-   assert.equal(await surface.getByText('Synthetic school notice',{exact:true}).count(),0,'school notice stays in the person school area, not family message cards');
-   assert.ok(await surface.locator('.hub-person-section').getByText('Synthetic school activity').count()>=1,'school activity appears in the authorized person summary');
+   assert.ok(await surface.locator('.hub-school').getByText('Synthetic school activity').count()>=1,'school activity appears in the dedicated school card');
+   assert.equal(await surface.getByText('Synthetic school notice',{exact:true}).count(),0,'school notice stays in the school card, not family message cards');
+   assert.ok(await surface.locator('.hub-school').getByText('Synthetic school activity').count()>=1,'school activity appears in the authorized school card');
    assert.ok(await surface.locator('.hub-message .avatar img').count()>=1,'person-targeted notice has an illustrated author avatar');
    assert.equal(await surface.getByText('Synthetic evening landscape',{exact:true}).count(),1,'synthetic album landscape appears once');
    assert.equal(await surface.locator('.media-slide img').count(),1,'synthetic album image is loaded');
@@ -548,8 +553,7 @@ try {
  if(process.env.SCREENSHOT_MODE!=='1') await proveCalendarLifecycle(admin);
  await admin.goto('/?tab=home');
  await admin.locator('.family-hub').waitFor();
- await admin.locator('.hub-tomorrow .hub-day-school .hub-school-activity').waitFor({timeout:15000});
- await assertSchoolDinnerSeparation(admin);
+  await assertSchoolDinnerSeparation(admin);
  if(process.env.SCREENSHOT_MODE==='1') await captureVisualEvidence({admin,old,screen,denied,adminCtx,db,household,display,setup,account,schoolEvent,tomorrowEvent,today,tomorrow,backgroundAlbum,backgroundAsset});
 
  const hiddenPerson=await id("INSERT INTO persons(household_id,display_name,age_group) VALUES($1,'Synthetic unselected child','child') RETURNING id",[household]);
@@ -569,7 +573,7 @@ try {
  assert.ok(!negativeLive.body.familyLayout.people.some(selected=>selected.id===hiddenPerson),'unselected child is absent from live profile projection');
  await screen.goto('/display');
  await screen.locator('.family-hub').waitFor();
- await screen.locator('.hub-person-section').getByText('Synthetic school activity').waitFor({state:'visible'});
+ await screen.locator('.hub-school').getByText('Synthetic school activity').waitFor({state:'visible'});
  await admin.goto('/?tab=displays');
  await admin.getByRole('heading',{name:'Et felles blikk på hjemmet.',exact:true}).waitFor();
  await admin.locator('summary').filter({hasText:'Datatilgang'}).click();

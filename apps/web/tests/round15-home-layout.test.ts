@@ -32,10 +32,10 @@ test("household board module stays mounted in Home independently of message pres
 test("an empty family roster and empty message preview produce no placeholder sections",()=>{
  setViewport();
  const html=homeMarkup([]);
- assert.match(html,/class="hub-home-board"/);
- assert.doesNotMatch(html,/class="hub-person-section/);
+ assert.match(html,/class="hub-prospect-grid"/);
+ assert.doesNotMatch(html,/class="hub-family-footer/);
  assert.doesNotMatch(html,/class="hub-messages/);
- assert.match(html,/class="hub-home-smart"><\/div>/,"empty smart-home content remains an actual empty layout child for CSS reflow");
+ assert.match(html,/class="hub-smart-content"><\/div>/,"without authorized data the smart-home slot can collapse");
 });
 
 test("rich Home retains six people, authorized human messages, smart content and photo content in DOM order",()=>{
@@ -43,23 +43,23 @@ test("rich Home retains six people, authorized human messages, smart content and
  const people=Array.from({length:6},(_,i)=>({id:`synthetic-${i}`,displayName:`Synthetic person ${i+1}`}));
  const html=homeMarkup(people,{
   messages:[{id:"synthetic-message",body:"A synthetic note",importance:"normal",authorName:"Synthetic sender",publishAt:"2026-10-28T11:00:00Z",expiresAt:"2026-10-29T00:00:00Z",revision:1}],
+  schoolActivities:[{type:"school",id:"synthetic-school",taskId:"synthetic-task",personId:people[0]!.id,date:"2026-10-28",time:null,kind:"school",title:"Synthetic school reminder",actions:[],evidence:{},confidence:1,uncertainty:null,sourceUrl:null,recordedAt:"2026-10-28T08:00:00Z",expiresAt:"2026-10-29T00:00:00Z"}],
   homeSmartHome:createElement("section",{className:"synthetic-smart"},"Synthetic smart status"),
   homePhoto:createElement("section",{className:"hub-home-photos"},"Synthetic family photo"),
  });
- assert.equal((html.match(/data-review-private="person-card"/g)??[]).length,6);
- assert.ok(html.indexOf("hub-today")<html.indexOf("hub-tomorrow"));
- assert.ok(html.indexOf("hub-tomorrow")<html.indexOf("hub-messages"));
- assert.ok(html.indexOf("hub-messages")<html.indexOf("hub-person-section"),"the desktop agenda and message occupy the left column before the roster column");
- assert.ok(html.indexOf("hub-person-section")<html.indexOf("synthetic-smart"));
- assert.match(html,/<div class="hub-home-left-column"><div class="hub-home-agenda">[\s\S]*?hub-today[\s\S]*?hub-tomorrow[\s\S]*?<\/div><section class="hub-messages/);
- assert.ok(html.indexOf("hub-messages")<html.indexOf("hub-home-photos"));
+ assert.equal((html.match(/data-hub-detail-kind="person"/g)??[]).length,6);
+ const sections=["hub-today","hub-tomorrow","hub-school","synthetic-smart","hub-messages","hub-home-photos","hub-family-footer"];
+ const positions=sections.map(name=>html.indexOf(name));
+ assert.ok(positions.every((position,index)=>position>=0&&(index===0||position>positions[index-1]!)),
+  `DOM order follows the prospect: ${JSON.stringify(positions)}`);
+ assert.match(html,/Synthetic school reminder/);
  assert.match(html,/Synthetic sender/);
 });
 
 test("mobile Home retains birthday identities and uses the single-column mobile composition",()=>{
  setViewport(true);
  const html=homeMarkup([{id:"synthetic-person",displayName:"Synthetic child"}],{birthdays:[{personId:"synthetic-person",displayName:"Synthetic child",due:"today"}]});
- assert.match(html,/class="hub-home-primary-grid hub-home-mobile"/);
+ assert.match(html,/class="hub-prospect-primary">[\s\S]*?data-hub-scope="today"/);
  assert.match(html,/data-review-private="birthday-badge"/);
 });
 
@@ -67,21 +67,17 @@ test("desktop Home keeps agenda and message primary, with a full-width week belo
  setViewport(false,"light",false);
  const html=homeMarkup(Array.from({length:6},(_,i)=>({id:`synthetic-${i}`,displayName:`Synthetic person ${i+1}`})),{householdId:"synthetic-household",messages:[{id:"synthetic-home-message",body:"Synthetic household note",importance:"normal",authorName:"Synthetic sender",publishAt:"2026-10-28T11:00:00Z",expiresAt:"2026-10-29T00:00:00Z",revision:1}],homePhoto:createElement("section",{className:"hub-home-photos"},"Synthetic photo"),displaySections:{week:true}});
  assert.equal((html.match(/data-testid="home-activity-week"/g)??[]).length,1);
- const agenda=html.indexOf("hub-home-agenda"),message=html.indexOf("hub-messages"),people=html.indexOf("hub-home-people"),photo=html.indexOf("hub-home-photo-column"),week=html.indexOf("hub-home-week");
- assert.ok(agenda<message&&message<people&&people<photo&&photo<week,`DOM reading order keeps the primary agenda and message ahead of the subordinate week (${agenda}, ${message}, ${people}, ${photo}, ${week})`);
- assert.match(html,/<div class="hub-home-left-column"><div class="hub-home-agenda">[\s\S]*?hub-today[\s\S]*?hub-tomorrow[\s\S]*?<\/div><section class="hub-messages[\s\S]*?<\/section><\/div><div class="hub-home-right-column"><div class="hub-home-column hub-home-people">[\s\S]*?<\/div><div class="hub-home-photo-column">/);
- assert.match(homeStyles,/\.family-hub\.hub-member \.hub-home-right-column\{grid-column:2;grid-row:1;display:flex;flex-direction:column/);
+ const positions=["hub-prospect-primary","hub-messages","hub-prospect-photo","hub-family-footer","hub-home-week"].map(name=>html.indexOf(name));
+ assert.ok(positions.every((position,index)=>position>=0&&(index===0||position>positions[index-1]!)));
  assert.match(html,/class="hub-home-week hub-member-week-outside" data-testid="home-week-column"/);
  assert.match(homeStyles,/\.family-hub\.hub-member>\.hub-home-week\.hub-member-week-outside\{width:100%;margin-top:/);
- assert.match(homeStyles,/\.family-hub\.hub-member \.hub-home-board \.hub-person-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
- assert.match(homeStyles,/\.hub-home-smart \.hub-temperature-grid:has\(>\.hub-temperature:only-child\)\{grid-template-columns:minmax\(0,1fr\)\}/);
 });
 
-test("tablet Home keeps People and photo together before the secondary week",()=>{
+test("tablet Home keeps photo and family before the secondary week",()=>{
  setViewport(false,"dark",true);
  const html=homeMarkup([{id:"synthetic-person",displayName:"Synthetic person"}],{householdId:"synthetic-household",homePhoto:createElement("section",{className:"hub-home-photos"},"Synthetic photo"),displaySections:{week:true}});
  assert.equal((html.match(/data-testid="home-activity-week"/g)??[]).length,1);
- assert.ok(html.indexOf("hub-home-people")<html.indexOf("hub-home-photo-column")&&html.indexOf("hub-home-photo-column")<html.indexOf("hub-home-week"));
+ assert.match(html,/hub-prospect-photo[\s\S]*hub-family-footer[\s\S]*hub-home-week/);
  assert.match(html,/class="hub-home-week hub-member-week-outside" data-testid="home-week-column"/);
 });
 
@@ -102,11 +98,8 @@ test("paired displays show the day plan before the compact family roster",()=>{
  for(const theme of ["light","dark"] as const){
   setViewport(false,theme,true);
   const html=homeMarkup(people,{display:true,displayCompactPeople:true,displaySections:{people:true,today:true,tomorrow:true,messages:false,important:false,support:false,week:false}});
-  assert.ok(html.indexOf("hub-day-plan")<html.indexOf("hub-person-section"),`${theme}: day plan precedes roster in DOM order`);
+  assert.match(html,/hub-prospect-primary[\s\S]*hub-today[\s\S]*hub-tomorrow[\s\S]*hub-family-footer/, `${theme}: both day cards precede the roster`);
  }
- assert.match(homeStyles,/\.display-preview-portrait \.family-hub\.hub-display\.hub-compact \.hub-grid \.hub-day-plan\{grid-column:1\/-1;grid-row:auto;display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/);
- assert.match(homeStyles,/\.display-preview-landscape \.family-hub\.hub-display-compact-people \.hub-person-grid\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
- assert.match(homeStyles,/\.display-preview-portrait \.family-hub\.hub-display-compact-people \.hub-person-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/);
  assert.match(homeStyles,/\.display-preview-screen \.family-display-page\{min-height:0;padding:0;background:transparent\}/);
 });
 
@@ -117,21 +110,12 @@ test("people and calendar administration use compact responsive cards with touch
  assert.match(appStyles,/\.calendar-provider-grid>\.calendar-provider:focus-visible\{outline:3px solid var\(--focus\);outline-offset:3px\}/);
 });
 
-test("Home week layout fills the agenda column on desktop and tablet without changing mobile",()=>{
- assert.match(homeStyles,/\.hub-home-left-column\{grid-column:span 2;display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
- assert.match(homeStyles,/\.hub-home-agenda\{grid-column:1\/-1;display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
- assert.match(homeStyles,/\.hub-home-week\{grid-column:1\/-1;min-width:0\}/);
- assert.match(homeStyles,/@media\(min-width:641px\) and \(max-width:1100px\)[\s\S]*?\.family-hub\.hub-member \.hub-home-left-column\{display:contents\}[\s\S]*?\.family-hub\.hub-member \.hub-home-agenda\{grid-column:1;grid-row:1;grid-template-columns:minmax\(0,1fr\)\}[\s\S]*?\.family-hub\.hub-member \.hub-home-week\{grid-column:1\/-1;grid-row:2\}[\s\S]*?\.family-hub\.hub-member \.hub-home-people\{grid-column:2;grid-row:1\}/);
- assert.match(homeStyles,/@media\(min-width:900px\) and \(max-width:1100px\)[\s\S]*?\.family-hub\.hub-member \.hub-home-board\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}[\s\S]*?\.family-hub\.hub-member \.hub-home-left-column\{display:grid;grid-column:span 2/);
+test("mobile Home keeps the week separate from the primary board",()=>{
  setViewport(true,"light",true);
  const mobile=homeMarkup([{id:"synthetic-person",displayName:"Synthetic person"}],{householdId:"synthetic-household",displaySections:{week:true}});
  assert.equal((mobile.match(/data-testid="home-activity-week"/g)??[]).length,1);
  assert.match(mobile,/class="hub-member-week-outside"><section class="hub-week/);
  assert.doesNotMatch(mobile,/data-testid="home-week-column"/);
-});
-
-test("portrait tablet override beats the empty-services three-track selector",()=>{
- assert.match(homeStyles,/@media\(min-width:641px\) and \(max-width:899px\)[\s\S]*?\.family-hub\.hub-member \.hub-home-board:not\(:has\(>\.hub-home-services>\.hub-home-smart:not\(:empty\)\)\):not\(:has\(>\.hub-home-services>\.hub-home-photos\)\)\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/);
 });
 
 test("mobile light and dark both expose exactly one compose action with empty or populated messages",()=>{
