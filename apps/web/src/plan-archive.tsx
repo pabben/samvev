@@ -3,6 +3,7 @@ import { api } from './api';
 import { Dialog, ErrorNotice, Field, Loading, useAction, useI18n } from './ui';
 import { planDate, planKindLabel, planSubjectLabel, PlanDocument, PlanRows, PlanStatus, type PlanKind, type PlanSummary } from './plan-presentation';
 import { PlanInboxAdmin } from './plan-inbox-admin';
+import { PlanUploadDialog } from './plan-upload';
 
 type PersonChoice = {id:string; displayName:string};
 type PlanList = {plans:PlanSummary[]; nextCursor:string|null; kinds?:PlanKind[]};
@@ -21,6 +22,8 @@ export function PlanArchive({householdId,people,canManage,today}:{
   const [choice,setChoice]=useState<PlanSummary>();
   const [document,setDocument]=useState<PlanSummary>();
   const [setup,setSetup]=useState(false);
+  const [upload,setUpload]=useState(false);
+  const [uploadResult,setUploadResult]=useState<"saved" | "duplicate">();
   useEffect(()=>{
     const request=new AbortController();
     setLoadError(undefined);
@@ -49,7 +52,17 @@ export function PlanArchive({householdId,people,canManage,today}:{
   const kinds=list?.kinds??Array.from(new Map(list?.plans.map(plan=>[plan.kind.id,plan.kind])).values());
   const latest=list?.plans.filter(plan=>plan.current&&plan.period&&plan.period.from<=today&&today<=plan.period.to)??[];
   return <section className="plans-page">
-    <header className="section-heading"><div><h1>{t('plans')}</h1><p>{t('plansMoreHint')}</p></div></header>
+    <header className="section-heading plans-heading">
+      <div><h1>{t('plans')}</h1><p>{t('plansMoreHint')}</p></div>
+      {canManage&&<button type="button" className="button primary" disabled={!kinds.length} onClick={()=>{setUploadResult(undefined);setUpload(true)}}>{t('plansUpload')}</button>}
+    </header>
+    <div role="status" className="plan-upload-status">
+      {uploadResult&&<p>{t(uploadResult==='duplicate'?'plansUploadDuplicate':'plansUploadSaved')}{Object.values(filters).some(Boolean)&&` ${t('plansUploadFiltersApply')}`}</p>}
+    </div>
+    {canManage&&upload&&<PlanUploadDialog key={base} base={base} people={people} kinds={kinds}
+      onClose={()=>setUpload(false)} onSaved={duplicate=>{
+        setUpload(false);setUploadResult(duplicate?'duplicate':'saved');setVersion(value=>value+1);
+      }}/>}
     {canManage&&<details className="surface-card plans-setup" onToggle={event=>setSetup(event.currentTarget.open)}>
       <summary>{t('plansAdmin')}</summary>
       {setup&&<PlanInboxAdmin base={base} onChanged={()=>setVersion(value=>value+1)}/>}

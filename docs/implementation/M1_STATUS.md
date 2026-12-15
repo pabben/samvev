@@ -1,3 +1,7 @@
+## Website plan upload candidate — 2026-12-15
+
+Household administrators can upload PDFs from the plan archive with their existing session. Website and Shortcuts uploads share the same validation, deduplication and local processing. Website uploads record the acting account in the existing audit log. See [plan uploads](../PLAN_INBOX.md).
+
 ## Local family board follow-up — 2026-12-13
 
 The family overview follows the approved prospect layout for the member home and paired displays. See [the synthetic browser comparisons](../design/review/issue-22-prospect-20261213/README.md). Physical display review remains an owner check.

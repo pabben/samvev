@@ -31,3 +31,11 @@
   .plan-row { flex-direction:column; gap:8px; }
   .plan-row .form-actions { justify-content:start; }
 }
+
+.plans-heading { flex-wrap: wrap; }
+.plans-heading > button, .plan-upload-dialog input, .plan-upload-dialog select,
+.plan-upload-dialog .button { min-height: 44px; }
+.plan-upload-dialog fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.plan-upload-dialog input[type="file"] { min-width: 0; width: 100%; }
+.plan-upload-status:empty { position: absolute; }
+.plan-upload-status p { margin: 0; }

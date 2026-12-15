@@ -26,7 +26,8 @@ export async function api<T = unknown>(
   options: { timeoutMs?: number; signal?: AbortSignal } = {},
 ): Promise<T> {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const multipart = typeof FormData !== "undefined" && body instanceof FormData;
+  if (body !== undefined && !multipart) headers["Content-Type"] = "application/json";
   if (method !== "GET" && csrf && !path.startsWith("/display/"))
     headers["X-CSRF-Token"] = csrf;
   const requestSignal=requestAbortSignal(options.timeoutMs??12000,options.signal);
@@ -35,7 +36,7 @@ export async function api<T = unknown>(
       method,
       credentials: "same-origin",
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: multipart ? body : body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
       signal:requestSignal.signal,
     });
