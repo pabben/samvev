@@ -85,6 +85,18 @@ function multipart(
     payload: Buffer.concat(parts),
   };
 }
+function memberMultipart(
+  headers:Record<string,string>,
+  fields:Record<string,string>,
+  file:Buffer,
+) {
+  const request=multipart('unused-member-token-000000000000',fields,file);
+  return{
+    ...request,
+    url:`/api/v1/households/${householdId}/plans`,
+    headers:{...headers,'content-type':request.headers['content-type']},
+  };
+}
 
 before(async () => {
   const database = new URL(process.env.DATABASE_URL ?? "");
@@ -570,4 +582,57 @@ test("replacement archives the prior plan and retention purge removes bytes and 
       .rowCount,
     0,
   );
+});
+
+test("member upload requires management, preserves Bearer upload and confines selectors to the household",async()=>{
+  const memberLogin=await app.inject({method:'POST',url:'/api/v1/auth/login',headers:{origin},payload:{email:'plan-member@test.invalid',password:'Synthetic-plan-member-pass-42'}});
+  assert.equal(memberLogin.statusCode,200,memberLogin.body);
+  const memberHeaders={cookie:cookies(memberLogin),'x-csrf-token':memberLogin.json().csrfToken,origin};
+  const forbidden=await app.inject(memberMultipart(memberHeaders,{subject:personId,kind:'weekly'},pdf('Synthetic member forbidden upload')));
+  assert.equal(forbidden.statusCode,403,forbidden.body);
+
+  const noCsrf=await app.inject(memberMultipart({cookie:adminCookie,origin},{subject:personId,kind:'weekly'},pdf('Synthetic missing csrf upload')));
+  assert.equal(noCsrf.statusCode,403,noCsrf.body);
+  assert.equal(noCsrf.json().error.code,'CSRF_REQUIRED');
+
+  const wrongOrigin=await app.inject(memberMultipart({...adminHeaders(),origin:'https://untrusted.test.invalid'},{subject:personId,kind:'weekly'},pdf('Synthetic rejected origin upload')));
+  assert.equal(wrongOrigin.statusCode,403,wrongOrigin.body);
+  assert.equal(wrongOrigin.json().error.code,'CSRF_REQUIRED');
+
+  const installationId=(await pool.query<{installation_id:string}>('SELECT installation_id FROM households WHERE id=$1',[householdId])).rows[0]!.installation_id;
+  const otherHousehold=(await pool.query<{id:string}>(`INSERT INTO households(installation_id,name,timezone,default_locale) VALUES($1,'Synthetic isolated plan household','Europe/Oslo','en') RETURNING id`,[installationId])).rows[0]!.id;
+  const otherPerson=(await pool.query<{id:string}>(`INSERT INTO persons(household_id,display_name,age_group) VALUES($1,'Synthetic isolated member','adult') RETURNING id`,[otherHousehold])).rows[0]!.id;
+  const otherKind=(await pool.query<{id:string}>(`SELECT id FROM plan_kinds WHERE household_id=$1 AND key='weekly'`,[otherHousehold])).rows[0]!.id;
+  const foreignTarget=memberMultipart(adminHeaders(),{subject:'household',kind:'other'},pdf('Synthetic isolated route target'));
+  foreignTarget.url=`/api/v1/households/${otherHousehold}/plans`;
+  const isolatedTarget=await app.inject(foreignTarget);
+  assert.equal(isolatedTarget.statusCode,404,isolatedTarget.body);
+  for(const fields of [{subject:otherPerson,kind:'weekly'},{subject:personId,kind:otherKind}]){
+    const isolated=await app.inject(memberMultipart(adminHeaders(),fields,pdf(`Synthetic isolated selector ${fields.subject}`)));
+    assert.equal(isolated.statusCode,404,isolated.body);
+  }
+
+  const invalid=await app.inject(memberMultipart(adminHeaders(),{subject:personId,kind:'other'},Buffer.from('not a pdf')));
+  assert.equal(invalid.statusCode,422,invalid.body);
+  assert.equal(invalid.json().error.details.reason,'plan_pdf_invalid');
+  const oversized=Buffer.alloc(20*1024*1024+1,0x20);oversized.write('%PDF-',0,'ascii');
+  const tooLarge=await app.inject(memberMultipart(adminHeaders(),{subject:personId,kind:'other'},oversized));
+  assert.equal(tooLarge.statusCode,413,tooLarge.body);
+  assert.equal(tooLarge.json().error.details.reason,'plan_file_too_large');
+
+  const document=pdf('Fredag 19.12.2026 syntetisk nettplan');
+  const created=await app.inject(memberMultipart(adminHeaders(),{subject:'household',kind:'other',title:'Synthetic web plan'},document));
+  assert.equal(created.statusCode,201,created.body);
+  assert.equal(created.json().duplicate,false);
+  const duplicate=await app.inject(memberMultipart(adminHeaders(),{subject:'household',kind:'other'},document));
+  assert.equal(duplicate.statusCode,200,duplicate.body);
+  assert.equal(duplicate.json().duplicate,true);
+  const audit=(await pool.query<{actor_type:string;actor_id:string;subject_id:string}>(`SELECT actor_type,actor_id,subject_id FROM audit_events WHERE action='plan.uploaded' AND subject_id=$1`,[created.json().planId])).rows[0];
+  const owner=(await pool.query<{account_id:string}>(`SELECT account_id FROM memberships WHERE household_id=$1 AND role_preset='installation_admin'`,[householdId])).rows[0]!.account_id;
+  assert.deepEqual(audit,{actor_type:'account',actor_id:owner,subject_id:created.json().planId});
+
+  const bearerKey=opaqueToken();
+  await pool.query(`INSERT INTO plan_upload_credentials(household_id,name,token_hash,created_by_account_id) VALUES($1,'Synthetic bearer parity',$2,$3)`,[householdId,tokenHash(bearerKey),owner]);
+  const bearer=await app.inject(multipart(bearerKey,{subject:personId,kind:'other'},pdf('Synthetic Bearer route remains active')));
+  assert.equal(bearer.statusCode,201,bearer.body);
 });

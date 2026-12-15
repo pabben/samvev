@@ -1,9 +1,21 @@
-# Send planer til Samvev fra iPhone
+# Last opp planer til Samvev
 
 Du kan dele en PDF fra Meldinger eller Filer med en snarvei. Samvev lagrer
 originalen og prøver å finne periode, huskepunkter, tider og steder lokalt.
 Skannede eller passordbeskyttede dokumenter kan gi en tom oppsummering.
 Originalen er fortsatt tilgjengelig med de vanlige tilgangene.
+
+## Last opp i nettleseren
+
+En innlogget husstandsadministrator kan åpne **Mer → Planer → Last opp plan**.
+Velg en PDF på opptil 20 MiB, velg person eller **Hele familien** og plantype,
+og skriv eventuelt en tittel. På iPhone kan du velge dokumentet fra **Filer**
+i Safari eller i Samvev-appen på hjemskjermen. På PC brukes systemets filvelger.
+
+Opplastingen bruker den vanlige økten. Kvitteringen skiller mellom en ny og
+en allerede lagret plan, og arkivet oppdateres med gjeldende filtre. Ved feil
+beholdes valgene slik at du kan prøve igjen. Opplastingen registreres med
+kontoen som lastet opp. PDF-en behandles lokalt på samme måte som fra Snarveier.
 
 ## Sett opp snarveien
 

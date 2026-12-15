@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { chromium, expect } from '@playwright/test';
+import { chromium, devices, expect, webkit } from '@playwright/test';
 
 const origin=process.env.BASE_URL??'http://127.0.0.1:43175';
 const output=process.env.PLAN_ARTIFACT_DIR;
@@ -36,9 +36,10 @@ const makePdf=()=>{
   const xref=Buffer.byteLength(pdf);
   return Buffer.from(pdf+`xref\n0 ${offsets.length}\n0000000000 65535 f \n${offsets.slice(1).map(offset=>String(offset).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
 };
-const browser=await chromium.launch();
+const safari=process.env.PLAN_BROWSER==='webkit';
+const browser=await (safari?webkit:chromium).launch();
 try{
-  const context=await browser.newContext({viewport:{width:390,height:844},colorScheme:'dark',timezoneId:'Europe/Oslo'});
+  const context=await browser.newContext({...(safari?devices['iPhone 13']:{}),viewport:{width:390,height:844},colorScheme:'dark',timezoneId:'Europe/Oslo'});
   const page=await context.newPage();
   const member={id:'synthetic-member',household_id:'synthetic-house',person_id:'synthetic-person',household_name:'Eksempelfamilie',timezone:'Europe/Oslo',
     household_locale:'nb',age_group:'adult',calendar_access:true,role_preset:'household_admin',revision:1,display_name:'Eksempel Person',
@@ -51,12 +52,38 @@ try{
     [base+'/settings']:{show_upcoming_birthday:false,revision:1},
   };
   let credential=false,deleted=false,filtered=false;
+  let uploads=0, archiveReads=0, uploadMode='offline', uploaded=false;
+  const added={...plan,id:'synthetic-uploaded',title:'Syntetisk ny plan'};
+  let accountLocale='nb', accountTheme='dark';
+
   await page.route('**/api/v1/**',route=>{
     const url=new URL(route.request().url()),path=url.pathname;
     const method=route.request().method();
+    if(path==='/api/v1/me')return route.fulfill({json:{...responses[path],
+      account:{...responses[path].account,locale:accountLocale,theme:accountTheme}}});
+    if(path===base+'/plans'&&method==='POST'){
+      uploads++;
+      const request=route.request(), headers=request.headers();
+      assert.equal(headers['x-csrf-token'],'synthetic');
+      assert.equal(headers.authorization,undefined);
+      assert.match(headers['content-type'],/^multipart\/form-data; boundary=/);
+      const body=request.postData();
+      assert.match(body,/name="subject"\r?\n\r?\nsynthetic-person/);
+      assert.match(body,/name="kind"\r?\n\r?\nsynthetic-kind/);
+      assert.match(body,/name="title"\r?\n\r?\nSyntetisk ny plan/);
+      assert.match(body,/filename="plan\.pdf"/);
+      assert.doesNotMatch(body,/synthetic-picked\./);
+      if(uploadMode==='offline') return route.abort('failed');
+      if(uploadMode==='invalid')return route.fulfill({status:422,json:{error:{code:'VALIDATION_FAILED',details:{reason:'plan_pdf_invalid'}}}});
+      const duplicate=uploaded;
+      uploaded=true;
+      return route.fulfill({status:duplicate?200:201,json:{ok:true,duplicate,planId:added.id}});
+    }
     if(path===base+'/plans'&&method==='GET'){
+      archiveReads++;
+
       if(url.searchParams.get('subject')==='synthetic-person')filtered=true;
-      return route.fulfill({json:{plans:deleted?[]:filtered?[plan]:[plan,unreadable],kinds:[kind],nextCursor:null}});
+      return route.fulfill({json:{plans:deleted?[]:[...(uploaded?[added]:[]),...(filtered?[plan]:[plan,unreadable])],kinds:[kind],nextCursor:null}});
     }
     if(path===base+'/plans/synthetic-plan'&&method==='DELETE'){
       assert.deepEqual(route.request().postDataJSON(),{expectedRevision:1});deleted=true;
@@ -86,7 +113,70 @@ try{
   await expect.poll(()=>filtered).toBe(true);
   await expect(failed).toHaveCount(0);
   const archiveSection=page.locator('section.surface-card').filter({has:archive});
-  await archiveSection.getByRole('button',{name:'Åpne original (PDF)',exact:true}).click();
+  const trigger=page.getByRole('button',{name:'Last opp plan',exact:true});
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const upload=page.getByRole('dialog',{name:'Last opp plan'});
+  const file=upload.getByLabel('PDF-fil');
+  const submit=upload.getByRole('button',{name:'Last opp plan',exact:true});
+  const fillUpload=async()=>{
+    await upload.getByLabel('Person',{exact:true}).selectOption('synthetic-person');
+    await upload.getByLabel('Plantype').selectOption(kind.id);
+    await upload.getByLabel('Tittel (valgfritt)').fill(added.title);
+    await file.setInputFiles({name:'synthetic-picked.pdf',mimeType:'application/pdf',buffer:makePdf()});
+  };
+  await expect(file).toHaveAttribute('accept','application/pdf');
+  await expect(file).not.toHaveAttribute('capture');
+  const chooser=page.waitForEvent('filechooser');
+  await file.click();
+  await (await chooser).setFiles([]);
+  const bounds=await upload.boundingBox();
+  assert.ok(bounds.x>=0&&bounds.x+bounds.width<=390);
+  for(const control of [file,submit,upload.getByLabel('Person',{exact:true}),upload.getByLabel('Plantype'),upload.getByLabel('Tittel (valgfritt)')])
+    assert.ok((await control.boundingBox()).height>=44);
+  if(output)await page.screenshot({path:resolve(output,'synthetic-plan-upload-mobile-dark.png')});
+  await fillUpload();
+  await file.setInputFiles({name:'synthetic-picked.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(20*1024*1024+1)});
+  await submit.click();
+  await expect(upload.getByRole('alert')).toContainText('overskrider grensen');
+  assert.equal(uploads,0);
+  await file.setInputFiles({name:'synthetic-picked.txt',mimeType:'text/plain',buffer:Buffer.from('synthetic not PDF')});
+  uploadMode='invalid';
+  await submit.click();
+  await expect(upload.getByRole('alert')).toContainText('gyldig PDF');
+  await expect(upload.getByLabel('Tittel (valgfritt)')).toHaveValue(added.title);
+  await expect(upload.getByLabel('Person',{exact:true})).toHaveValue('synthetic-person');
+  await expect(upload.getByLabel('Plantype')).toHaveValue(kind.id);
+  await file.setInputFiles({name:'synthetic-picked.pdf',mimeType:'application/pdf',buffer:makePdf()});
+  uploadMode='offline';
+  const beforeDoubleSubmit=uploads;
+  await page.evaluate(()=>{
+    const form=document.querySelector('.plan-upload-dialog form');
+    form.requestSubmit();
+    form.requestSubmit();
+  });
+  await expect(upload.getByRole('alert')).toContainText('Tilkoblingen sviktet');
+  assert.equal(uploads,beforeDoubleSubmit+1);
+  await expect(file).toHaveValue(/synthetic-picked\.pdf/);
+  await expect(upload.getByLabel('Tittel (valgfritt)')).toHaveValue(added.title);
+  await expect(upload.getByLabel('Person',{exact:true})).toHaveValue('synthetic-person');
+  await expect(upload.getByLabel('Plantype')).toHaveValue(kind.id);
+  uploadMode='ok';
+  const readsBefore=archiveReads;
+  await submit.click();
+  await expect(page.getByRole('status').filter({hasText:'Planen er lagret.'})).toContainText('Filtrene for planarkivet gjelder fortsatt.');
+  await expect(archiveSection.getByText(added.title,{exact:true})).toBeVisible();
+  assert.ok(archiveReads>readsBefore);
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await fillUpload();
+  await submit.click();
+  await expect(page.getByRole('status').filter({hasText:'Planen var allerede lagret.'})).toBeVisible();
+  assert.equal(uploads,4);
+  assert.equal(await archiveSection.getByText(added.title,{exact:true}).count(),1);
+  uploaded=false;
+
+  await archiveSection.locator('.plan-row').filter({hasText:plan.title}).getByRole('button',{name:'Åpne original (PDF)',exact:true}).click();
   const document=page.getByRole('dialog',{name:'Syntetisk ukeplan'});
   await expect(document.locator('canvas')).toBeVisible({timeout:20000});
   assert.ok(await document.locator('canvas').evaluate(canvas=>canvas.width>100&&canvas.height>100));
@@ -103,10 +193,26 @@ try{
   await page.getByRole('button',{name:'Trekk tilbake nøkkel',exact:true}).click();
   await page.getByRole('dialog',{name:'Trekk tilbake nøkkel'}).getByRole('button',{name:'Trekk tilbake nøkkel',exact:true}).click();
   await expect.poll(()=>credential).toBe(false);
-  await archiveSection.getByRole('button',{name:'Slett planen',exact:true}).click();
+  await archiveSection.locator('.plan-row').filter({hasText:plan.title}).getByRole('button',{name:'Slett planen',exact:true}).click();
   await page.getByRole('dialog',{name:'Slett planen'}).getByRole('button',{name:'Slett planen',exact:true}).click();
   await expect.poll(()=>deleted).toBe(true);
   await expect(page.getByText('Ingen planer i denne visningen.',{exact:true})).toBeVisible();
+  accountLocale='en';accountTheme='light';member.household_locale='en';
+  await page.reload();
+  await page.getByRole('button',{name:'Upload plan',exact:true}).click();
+  if(output)await page.screenshot({path:resolve(output,'synthetic-plan-upload-mobile-light.png')});
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({width:1440,height:900});
+  await page.getByRole('button',{name:'Upload plan',exact:true}).click();
+  const english=page.getByRole('dialog',{name:'Upload plan'});
+  await expect(english.getByLabel('PDF file')).toBeVisible();
+  await expect(english.getByLabel('Title (optional)')).toBeVisible();
+  if(output)await page.screenshot({path:resolve(output,'synthetic-plan-upload-desktop-light.png')});
+  await page.keyboard.press('Escape');
+  member.capabilities=['household.view'];member.role_preset='adult';
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Plan archive',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Upload plan',exact:true})).toHaveCount(0);
   const board=await browser.newPage({viewport:{width:800,height:1280},colorScheme:'dark'});
   try{
     const serverNow=new Date().toISOString();
@@ -143,5 +249,5 @@ try{
     await board.reload();
     await expect(plans).toHaveCount(0);
   }finally{await board.close()}
-  console.log('PASS archive filter, canvas PDF on mobile and board, one-time key, deletion, display privacy and no cached plans.');
+  console.log('PASS member PDF upload, duplicate, validation, retry, retention of choices, archive refresh, localization, access, and existing plan flows.');
 }finally{await browser.close()}

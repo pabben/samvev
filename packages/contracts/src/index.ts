@@ -4,6 +4,7 @@ export const locales = ['en', 'nb'] as const;
 export const themes = ['light', 'dark', 'system'] as const;
 export const avatarKeys = ['avatar-01','avatar-02','avatar-03','avatar-04','avatar-05','avatar-06'] as const;
 export const personColorTokens = ['teal','blue','violet','rose','amber','green','coral','orange','lime','cyan','sky','indigo'] as const;
+export const PLAN_PDF_MAX_BYTES = 20 * 1024 * 1024;
 export const ageGroups = ['adult', 'teen', 'child', 'unspecified'] as const;
 export const rolePresets = ['installation_admin', 'household_admin', 'member', 'limited'] as const;
 export const capabilities = [

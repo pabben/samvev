@@ -26,7 +26,7 @@ import {
   installationPublicContactUpdateSchema,
   mediaAlbumCreateSchema,mediaAlbumUpdateSchema,mediaAlbumGrantSchema,mediaDisplayGrantSchema,mediaAssetUploadSchema,mediaAssetUpdateSchema,mediaAssetReplaceSchema,mediaAssetDeleteSchema,mediaBackgroundUpdateSchema,
   integrationCapabilities,
-  type Capability, type ErrorCode
+  PLAN_PDF_MAX_BYTES, type Capability, type ErrorCode
 } from '@samvev/contracts';
 import {
   DomainError, hashPassword, initialMessageState, numericCode, opaqueToken, requireCapability,
@@ -60,7 +60,7 @@ import {HomeAssistantControlService,type HomeAssistantControlActor} from './home
 import {HomeAssistantControlClient,type HomeAssistantControlTransport} from './home-assistant/control-client.ts';
 import {readAnonymousPublicContact,readPublicContact,updatePublicContact} from './public-contact.ts';
 import {HaBridgeService} from './ha-bridge/service.ts';
-import {PLAN_MAX_BYTES,planInboxService} from './plan-inbox/service.ts';
+import {planInboxService} from './plan-inbox/service.ts';
 
 const SESSION_COOKIE = 'samvev_session';
 const DISPLAY_COOKIE = 'samvev_display';
@@ -850,6 +850,27 @@ async function integrationConnectionResponse(connectionId:string,householdId:str
 
 function params(request: FastifyRequest): Record<string, string> { return request.params as Record<string, string>; }
 
+async function readPlanUpload(request:FastifyRequest):Promise<{pdf:Buffer;subject:string;kind:string;title?:string;locale:'en'|'nb'}>{
+  if(!request.isMultipart())throw new DomainError('VALIDATION_FAILED',400,{reason:'plan_multipart_required'});
+  request.raw.setTimeout?.(60_000);
+  let pdf:Buffer|undefined;const fields=new Map<string,string>();
+  try{
+    for await(const part of request.parts()){
+      if(part.type==='file'){
+        if(part.fieldname!=='file'||pdf)throw new DomainError('VALIDATION_FAILED',400,{reason:'plan_multipart_invalid'});
+        pdf=await part.toBuffer();
+        if(part.file.truncated)throw new DomainError('BAD_REQUEST',413,{reason:'plan_file_too_large',maxBytes:PLAN_PDF_MAX_BYTES});
+      }else{
+        if(!['subject','kind','title'].includes(part.fieldname)||fields.has(part.fieldname)||typeof part.value!=='string')throw new DomainError('VALIDATION_FAILED',400,{reason:'plan_multipart_invalid'});
+        fields.set(part.fieldname,part.value);
+      }
+    }
+  }catch(error){if((error as {code?:string}).code==='FST_REQ_FILE_TOO_LARGE')throw new DomainError('BAD_REQUEST',413,{reason:'plan_file_too_large',maxBytes:PLAN_PDF_MAX_BYTES});throw error;}
+  const subject=fields.get('subject'),kind=fields.get('kind');
+  if(!pdf||!subject||!kind)throw new DomainError('VALIDATION_FAILED',400,{reason:'plan_fields_required'});
+  return{pdf,subject,kind,title:fields.get('title'),locale:/^en(?:-|,|$)/i.test(request.headers['accept-language']??'')?'en':'nb'};
+}
+
 function mediaActor(auth:AuthContext):MediaMemberActor{return{accountId:auth.accountId,sessionId:auth.sessionId,householdId:auth.householdId,membershipId:auth.membershipId,personId:auth.personId};}
 
 function photoProjection(householdId:string,personId:string,revision:number|null):Record<string,unknown>|null{
@@ -1112,7 +1133,7 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
   const normalizePhoto=options.photoNormalizer??normalizeProfilePhoto;
   const media=options.mediaImageNormalizer?new MediaService({normalizer:options.mediaImageNormalizer}):mediaService;
   await app.register(cookie);
-  await app.register(multipart,{attachFieldsToBody:false,limits:{fileSize:PLAN_MAX_BYTES,files:1,fields:3,parts:4,fieldNameSize:40,fieldSize:512,headerPairs:20}});
+  await app.register(multipart,{attachFieldsToBody:false,limits:{fileSize:PLAN_PDF_MAX_BYTES,files:1,fields:3,parts:4,fieldNameSize:40,fieldSize:512,headerPairs:20}});
   app.addHook('onSend',async(request,reply,payload)=>{
     const displayFence=displayResponseFences.get(request);displayResponseFences.delete(request);
     if(displayFence&&['GET','HEAD'].includes(request.method)&&reply.statusCode<400){
@@ -1186,24 +1207,7 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
     const upload=await planInboxService.authenticate(request.headers.authorization);
     await durableRateLimit('plan_upload_credential',upload.id,30,3600);
     await durableRateLimit('plan_upload_household',upload.householdId,120,3600);
-    if(!request.isMultipart())throw new DomainError('VALIDATION_FAILED',400,{reason:'plan_multipart_required'});
-    request.raw.setTimeout?.(60_000);
-    let pdf:Buffer|undefined;const fields=new Map<string,string>();
-    try{
-      for await(const part of request.parts()){
-        if(part.type==='file'){
-          if(part.fieldname!=='file'||pdf)throw new DomainError('VALIDATION_FAILED',400,{reason:'plan_multipart_invalid'});
-          pdf=await part.toBuffer();
-          if(part.file.truncated)throw new DomainError('BAD_REQUEST',413,{reason:'plan_file_too_large',maxBytes:PLAN_MAX_BYTES});
-        }else{
-          if(!['subject','kind','title'].includes(part.fieldname)||fields.has(part.fieldname)||typeof part.value!=='string')throw new DomainError('VALIDATION_FAILED',400,{reason:'plan_multipart_invalid'});
-          fields.set(part.fieldname,part.value);
-        }
-      }
-    }catch(error){if((error as {code?:string}).code==='FST_REQ_FILE_TOO_LARGE')throw new DomainError('BAD_REQUEST',413,{reason:'plan_file_too_large',maxBytes:PLAN_MAX_BYTES});throw error;}
-    const subject=fields.get('subject'),kind=fields.get('kind');if(!pdf||!subject||!kind)throw new DomainError('VALIDATION_FAILED',400,{reason:'plan_fields_required'});
-    const locale=/^en(?:-|,|$)/i.test(request.headers['accept-language']??'')?'en':'nb';
-    const outcome=await planInboxService.upload(upload,{pdf,subject,kind,title:fields.get('title'),locale});
+    const outcome=await planInboxService.upload(upload,await readPlanUpload(request));
     reply.header('Cache-Control','private, no-store');return reply.status(outcome.created?201:200).send(outcome.response);
   });
 
@@ -1213,6 +1217,7 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
   app.post('/api/v1/households/:householdId/plan-inbox/kinds',async(request,reply)=>{const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.manage');const body=parse(planKindCreateSchema,request.body);reply.header('Cache-Control','private, no-store');return reply.status(201).send(await planInboxService.createKind(auth,body));});
   app.patch('/api/v1/households/:householdId/plan-inbox/kinds/:kindId',async(request,reply)=>{const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.manage');const body=parse(planKindUpdateSchema,request.body);reply.header('Cache-Control','private, no-store');return planInboxService.updateKind(auth,params(request).kindId!,body);});
   app.get('/api/v1/households/:householdId/plans',async(request,reply)=>{const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');const locale=/^en(?:-|,|$)/i.test(request.headers['accept-language']??'')?'en':'nb';reply.header('Cache-Control','private, no-store');return planInboxService.list(auth,(request.query??{}) as Record<string,unknown>,locale);});
+  app.post('/api/v1/households/:householdId/plans',async(request,reply)=>{const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.manage');await operationRateLimit(request,auth,'plan_member_upload',{account:30,household:120,ip:60,windowSeconds:3600});const outcome=await planInboxService.upload({kind:'member',...auth},await readPlanUpload(request));reply.header('Cache-Control','private, no-store');return reply.status(outcome.created?201:200).send(outcome.response);});
   app.get('/api/v1/households/:householdId/plans/:planId',async(request,reply)=>{const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');const locale=/^en(?:-|,|$)/i.test(request.headers['accept-language']??'')?'en':'nb';reply.header('Cache-Control','private, no-store');return planInboxService.get(auth,params(request).planId!,locale);});
   app.get('/api/v1/households/:householdId/plans/:planId/original',async(request,reply)=>{const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');const result=await planInboxService.originalMember(auth,params(request).planId!);reply.header('Cache-Control','private, no-store').header('Content-Security-Policy',"default-src 'none'; sandbox").header('Content-Disposition','inline; filename="plan.pdf"').header('ETag',result.etag).header('X-Content-Type-Options','nosniff').type('application/pdf');if(request.headers['if-none-match']===result.etag)return reply.status(304).send();return reply.send(result.bytes);});
   app.delete('/api/v1/households/:householdId/plans/:planId',async(request,reply)=>{const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.manage');const body=parse(planDeleteSchema,request.body);reply.header('Cache-Control','private, no-store');return planInboxService.remove(auth,params(request).planId!,body.expectedRevision);});

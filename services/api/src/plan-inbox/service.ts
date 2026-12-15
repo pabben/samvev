@@ -1,11 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import { DomainError, opaqueToken, tokenHash } from "@samvev/core";
+import { PLAN_PDF_MAX_BYTES } from "@samvev/contracts";
 import type { DbClient } from "../db.ts";
 import { pool, transaction } from "../db.ts";
 import { localDateInTimezone } from "../people/domain.ts";
 import { extractPlanPdf } from "./pdf-extractor.ts";
 
-export const PLAN_MAX_BYTES = 20 * 1024 * 1024;
 export type PlanMemberActor = {
   accountId: string;
   sessionId: string;
@@ -25,7 +25,8 @@ export type PlanDisplayActor = {
   profilePersonIds: string[];
   credentialHash: string;
 };
-type UploadActor = { id: string; householdId: string; tokenHash: string };
+type CredentialUploadActor = { kind: "credential"; id: string; householdId: string; tokenHash: string };
+type UploadActor = CredentialUploadActor | ({ kind: "member" } & PlanMemberActor);
 type Reminder = { date: string; label: string; time?: string; place?: string };
 
 function addDays(date: string, days: number) {
@@ -314,7 +315,7 @@ function mapPlan(row: any, locale: "en" | "nb" = "nb", originalUrl?: string) {
 const projectionColumns = `plan.id,plan.revision,plan.subject_person_id,person.display_name AS subject_name,plan.kind_id,kind.key AS kind_key,kind.name_nb,kind.name_en,kind.builtin,plan.title,plan.status,plan.failure_code,plan.summary,plan.reminders,plan.period_start,plan.period_end,plan.period_week,plan.period_source,plan.current,plan.created_at,plan.processed_at,plan.retention_until`;
 
 export class PlanInboxService {
-  async authenticate(authorization: unknown): Promise<UploadActor> {
+  async authenticate(authorization: unknown): Promise<CredentialUploadActor> {
     const match =
       typeof authorization === "string"
         ? /^Bearer ([A-Za-z0-9_-]{32,256})$/.exec(authorization)
@@ -328,7 +329,7 @@ export class PlanInboxService {
       )
     ).rows[0];
     if (!row) throw new DomainError("UNAUTHENTICATED", 401);
-    return { id: row.id, householdId: row.household_id, tokenHash: hash };
+    return { kind: "credential", id: row.id, householdId: row.household_id, tokenHash: hash };
   }
   async upload(
     actor: UploadActor,
@@ -340,10 +341,10 @@ export class PlanInboxService {
       locale: "en" | "nb";
     },
   ) {
-    if (input.pdf.length > PLAN_MAX_BYTES)
+    if (input.pdf.length > PLAN_PDF_MAX_BYTES)
       throw new DomainError("BAD_REQUEST", 413, {
         reason: "plan_file_too_large",
-        maxBytes: PLAN_MAX_BYTES,
+        maxBytes: PLAN_PDF_MAX_BYTES,
       });
     if (input.pdf.subarray(0, 5).toString("ascii") !== "%PDF-")
       throw new DomainError("VALIDATION_FAILED", 422, {
@@ -356,13 +357,35 @@ export class PlanInboxService {
       });
     const sha = createHash("sha256").update(input.pdf).digest("hex");
     return transaction(async (client) => {
-      const credential = (
-        await client.query<{ id: string }>(
-          `SELECT id FROM plan_upload_credentials WHERE id=$1 AND household_id=$2 AND token_hash=$3 AND revoked_at IS NULL FOR UPDATE`,
-          [actor.id, actor.householdId, actor.tokenHash],
-        )
-      ).rows[0];
-      if (!credential) throw new DomainError("UNAUTHENTICATED", 401);
+      if (actor.kind === "credential") {
+        const credential = (
+          await client.query<{ id: string }>(
+            `SELECT id FROM plan_upload_credentials WHERE id=$1 AND household_id=$2 AND token_hash=$3 AND revoked_at IS NULL FOR UPDATE`,
+            [actor.id, actor.householdId, actor.tokenHash],
+          )
+        ).rows[0];
+        if (!credential) throw new DomainError("UNAUTHENTICATED", 401);
+      } else {
+        // Management paths lock the installation before actor rows. Keep the
+        // same parent-to-actor order before the audit insert takes FK locks.
+        await client.query(
+          "SELECT id FROM installations WHERE id=$1 FOR KEY SHARE",
+          [actor.installationId],
+        );
+        const member = (
+          await client.query<{ id: string }>(
+            `SELECT membership.id FROM sessions session
+             JOIN accounts account ON account.id=session.account_id
+             JOIN memberships membership ON membership.account_id=account.id AND membership.household_id=$2
+             WHERE session.id=$1 AND session.account_id=$3 AND session.revoked_at IS NULL
+               AND session.expires_at>clock_timestamp() AND account.disabled_at IS NULL
+               AND membership.id=$4 AND membership.capabilities ? 'household.manage'
+             FOR UPDATE OF session,account,membership`,
+            [actor.sessionId, actor.householdId, actor.accountId, actor.membershipId],
+          )
+        ).rows[0];
+        if (!member) throw new DomainError("FORBIDDEN", 403);
+      }
       const usage = (
         await client.query<{ stored_bytes: string; max_bytes: string }>(
           `SELECT stored_bytes::text,max_bytes::text FROM plan_household_usage WHERE household_id=$1 FOR UPDATE`,
@@ -464,14 +487,22 @@ export class PlanInboxService {
             title ?? null,
             sha,
             input.pdf,
-            actor.id,
+            actor.kind === "credential" ? actor.id : null,
           ],
         )
       ).rows[0]!;
-      await client.query(
-        `UPDATE plan_upload_credentials SET last_used_at=clock_timestamp() WHERE id=$1`,
-        [actor.id],
-      );
+      if (actor.kind === "credential") {
+        await client.query(
+          `UPDATE plan_upload_credentials SET last_used_at=clock_timestamp() WHERE id=$1`,
+          [actor.id],
+        );
+      } else {
+        await client.query(
+          `INSERT INTO audit_events(installation_id,household_id,actor_type,actor_id,action,subject_type,subject_id,metadata)
+           VALUES($1,$2,'account',$3,'plan.uploaded','plan',$4,$5)`,
+          [actor.installationId, actor.householdId, actor.accountId, inserted.id, JSON.stringify({membershipId:actor.membershipId})],
+        );
+      }
       const name = input.locale === "nb" ? kind.name_nb : kind.name_en,
         message =
           input.locale === "nb"
