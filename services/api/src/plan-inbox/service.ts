@@ -5,6 +5,7 @@ import type { DbClient } from "../db.ts";
 import { pool, transaction } from "../db.ts";
 import { localDateInTimezone } from "../people/domain.ts";
 import { extractPlanPdf } from "./pdf-extractor.ts";
+import { lockAssistantAuthority, type AssistantPrincipal } from "../assistant-access/service.ts";
 
 export type PlanMemberActor = {
   accountId: string;
@@ -26,7 +27,8 @@ export type PlanDisplayActor = {
   credentialHash: string;
 };
 type CredentialUploadActor = { kind: "credential"; id: string; householdId: string; tokenHash: string };
-type UploadActor = CredentialUploadActor | ({ kind: "member" } & PlanMemberActor);
+export type PlanAssistantActor = { kind: "assistant" } & AssistantPrincipal;
+type UploadActor = CredentialUploadActor | ({ kind: "member" } & PlanMemberActor) | PlanAssistantActor;
 type Reminder = { date: string; label: string; time?: string; place?: string };
 
 function addDays(date: string, days: number) {
@@ -365,7 +367,7 @@ export class PlanInboxService {
           )
         ).rows[0];
         if (!credential) throw new DomainError("UNAUTHENTICATED", 401);
-      } else {
+      } else if(actor.kind === "member") {
         // Management paths lock the installation before actor rows. Keep the
         // same parent-to-actor order before the audit insert takes FK locks.
         await client.query(
@@ -385,7 +387,7 @@ export class PlanInboxService {
           )
         ).rows[0];
         if (!member) throw new DomainError("FORBIDDEN", 403);
-      }
+      } else await lockAssistantAuthority(client,actor,"assistant:plans:upload");
       const usage = (
         await client.query<{ stored_bytes: string; max_bytes: string }>(
           `SELECT stored_bytes::text,max_bytes::text FROM plan_household_usage WHERE household_id=$1 FOR UPDATE`,
@@ -416,8 +418,8 @@ export class PlanInboxService {
           annet: "other",
         }[input.kind] ?? input.kind;
       const kind = (
-        await client.query<{ id: string; name_nb: string; name_en: string }>(
-          `SELECT id,name_nb,name_en FROM plan_kinds WHERE household_id=$1 AND (id::text=$2 OR key=$2)`,
+        await client.query<{ id: string; key:string; name_nb: string; name_en: string }>(
+          `SELECT id,key,name_nb,name_en FROM plan_kinds WHERE household_id=$1 AND (id::text=$2 OR key=$2)`,
           [actor.householdId, kindSelector],
         )
       ).rows[0];
@@ -432,8 +434,9 @@ export class PlanInboxService {
           kind_id: string;
           status: string;
           period_week: number | null;
+          created_at:Date;
         }>(
-          `SELECT id,subject_person_id,kind_id,status,period_week FROM plans WHERE household_id=$1 AND content_sha256=$2 FOR UPDATE`,
+          `SELECT id,subject_person_id,kind_id,status,period_week,created_at FROM plans WHERE household_id=$1 AND content_sha256=$2 FOR UPDATE`,
           [actor.householdId, sha],
         )
       ).rows[0];
@@ -464,6 +467,7 @@ export class PlanInboxService {
             planId: existing.id,
             duplicate: true,
             status: existing.status,
+            ...(actor.kind === "assistant" ? {kindId:kind.id,kindKey:kind.key,subjectPersonId:subject,receivedAt:existing.created_at.toISOString()} : {}),
           },
         };
       }
@@ -478,8 +482,8 @@ export class PlanInboxService {
           storedBytes: Number(usage?.stored_bytes ?? 0),
         });
       const inserted = (
-        await client.query<{ id: string }>(
-          `INSERT INTO plans(household_id,subject_person_id,kind_id,title,content_sha256,original_pdf,uploaded_by_credential_id) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+        await client.query<{ id: string;created_at:Date }>(
+          `INSERT INTO plans(household_id,subject_person_id,kind_id,title,content_sha256,original_pdf,uploaded_by_credential_id) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,created_at`,
           [
             actor.householdId,
             subject,
@@ -496,11 +500,17 @@ export class PlanInboxService {
           `UPDATE plan_upload_credentials SET last_used_at=clock_timestamp() WHERE id=$1`,
           [actor.id],
         );
-      } else {
+      } else if(actor.kind === "member") {
         await client.query(
           `INSERT INTO audit_events(installation_id,household_id,actor_type,actor_id,action,subject_type,subject_id,metadata)
            VALUES($1,$2,'account',$3,'plan.uploaded','plan',$4,$5)`,
           [actor.installationId, actor.householdId, actor.accountId, inserted.id, JSON.stringify({membershipId:actor.membershipId})],
+        );
+      } else {
+        await client.query(
+          `INSERT INTO audit_events(installation_id,household_id,actor_type,actor_id,action,subject_type,subject_id)
+           VALUES($1,$2,'assistant',$3,'plan.uploaded','plan',$4)`,
+          [actor.installationId,actor.householdId,actor.id,inserted.id],
         );
       }
       const name = input.locale === "nb" ? kind.name_nb : kind.name_en,
@@ -517,6 +527,7 @@ export class PlanInboxService {
           planId: inserted.id,
           duplicate: false,
           status: "pending",
+          ...(actor.kind === "assistant" ? { kindId:kind.id,kindKey:kind.key,subjectPersonId:subject,receivedAt:inserted.created_at.toISOString() } : {}),
         },
       };
     });

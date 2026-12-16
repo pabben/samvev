@@ -192,3 +192,10 @@
 .member-shell .delivery-details summary{min-height:44px;min-width:44px;font-size:13px}
 .member-shell .tabs button{min-width:44px}
 .member-shell .message-card .card-actions button{min-width:44px}
+
+.assistant-access { grid-column: 1 / -1; min-width: 0; padding: 16px; }
+.assistant-access > summary { min-height: 44px; padding-block: 10px; cursor: pointer; font-weight: 650; }
+.assistant-access > p { color: var(--muted); margin-block: 4px 12px; }
+.assistant-access dl { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 4px 14px; margin: 8px 0 0; }
+.assistant-access dd { margin: 0; overflow-wrap: anywhere; }
+.assistant-scope { display: block; }

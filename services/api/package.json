@@ -10,7 +10,8 @@
     "bootstrap:local": "tsx src/local-bootstrap-cli.ts",
     "e2e:provision": "tsx src/e2e/live-e2e-cli.ts",
     "monitor:link-subjects": "tsx src/monitor/subject-link-cli.ts",
-    "public-contact:initialize": "tsx src/public-contact-import-cli.ts"
+    "public-contact:initialize": "tsx src/public-contact-import-cli.ts",
+    "assistant:key": "tsx src/assistant-access/issue-cli.ts"
   },
   "dependencies": {
     "@fastify/cookie": "11.0.2",
