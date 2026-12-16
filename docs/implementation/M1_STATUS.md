@@ -1,3 +1,11 @@
+## Home Assistant calendar registry candidate — 2026-12-16
+
+Calendar sync reuses one bounded registry response per run and preserves successful sources when another calendar fails. See [registry limits and rollback](../HOME_ASSISTANT.md#når-kalenderregisteret-er-stort).
+
+## Household assistant access candidate — 2026-12-16
+
+The candidate adds household-bound assistant credentials, a restricted administration API and session-only revocation under More. See [assistant access](../ASSISTANT_ACCESS.md).
+
 ## Website plan upload candidate — 2026-12-15
 
 Household administrators can upload PDFs from the plan archive with their existing session. Website and Shortcuts uploads share the same validation, deduplication and local processing. Website uploads record the acting account in the existing audit log. See [plan uploads](../PLAN_INBOX.md).

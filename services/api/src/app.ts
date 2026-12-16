@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import type { Writable } from 'node:stream';
 import type pg from 'pg';
-import { ZodError, type ZodType } from 'zod';
+import { z, ZodError, type ZodType } from 'zod';
 import {
   accountStatusUpdateSchema, claimSchema, displayActionPolicyUpdateSchema, displayMessageCreateSchema, displayPreviewSelectionSchema, displaySetupCreateSchema, displaySetupPreviewSchema, displaySetupUpdateSchema, displayUpdateSchema, householdSettingsUpdateSchema,
   invitationAcceptSchema, invitationReissueSchema, loginSchema, membershipUpdateSchema, messageCreateSchema,
@@ -26,7 +26,7 @@ import {
   installationPublicContactUpdateSchema,
   mediaAlbumCreateSchema,mediaAlbumUpdateSchema,mediaAlbumGrantSchema,mediaDisplayGrantSchema,mediaAssetUploadSchema,mediaAssetUpdateSchema,mediaAssetReplaceSchema,mediaAssetDeleteSchema,mediaBackgroundUpdateSchema,
   integrationCapabilities,
-  PLAN_PDF_MAX_BYTES, type Capability, type ErrorCode
+  PLAN_PDF_MAX_BYTES, displaySetupCards, type Capability, type ErrorCode
 } from '@samvev/contracts';
 import {
   DomainError, hashPassword, initialMessageState, numericCode, opaqueToken, requireCapability,
@@ -61,13 +61,37 @@ import {HomeAssistantControlClient,type HomeAssistantControlTransport} from './h
 import {readAnonymousPublicContact,readPublicContact,updatePublicContact} from './public-contact.ts';
 import {HaBridgeService} from './ha-bridge/service.ts';
 import {planInboxService} from './plan-inbox/service.ts';
+import {ASSISTANT_TOKEN_PREFIX,assistantAccessService,type AssistantPrincipal} from './assistant-access/service.ts';
 
 const SESSION_COOKIE = 'samvev_session';
 const DISPLAY_COOKIE = 'samvev_display';
 const CSRF_COOKIE = 'samvev_csrf';
 const SESSION_SECONDS = 12 * 60 * 60;
 const DISPLAY_SECONDS = 90 * 24 * 60 * 60;
+const assistantRouteAllowlist=new Set([
+  'GET /api/v1/assistant/people','GET /api/v1/assistant/display-setups','POST /api/v1/assistant/display-setups','PATCH /api/v1/assistant/display-setups/:setupId',
+  'GET /api/v1/assistant/displays','PATCH /api/v1/assistant/displays/:displayId','PATCH /api/v1/assistant/displays/:displayId/plan-grant',
+  'GET /api/v1/assistant/displays/:displayId/board-read-grants','PUT /api/v1/assistant/displays/:displayId/board-read-grants',
+  'GET /api/v1/assistant/plan-kinds','PATCH /api/v1/assistant/plan-kinds/:kindId','POST /api/v1/assistant/plans','GET /api/v1/assistant/operations/connections'
+]);
 const elevatedCapabilities = new Set<Capability>(['installation.manage','household.manage','people.manage','account.manage','capability.manage','message.manage.household','display.manage']);
+const assistantUuidSchema=z.string().uuid();
+const assistantIdListSchema=z.array(assistantUuidSchema).max(100).refine((value)=>new Set(value).size===value.length,'duplicate_id');
+const assistantCardListSchema=z.array(z.enum(displaySetupCards)).max(displaySetupCards.length).refine((value)=>new Set(value).size===value.length,'duplicate_card');
+const assistantDisplaySetupFields={
+  name:z.string().trim().min(1).max(80),cards:assistantCardListSchema,cardOrder:assistantCardListSchema,familyLayoutEnabled:z.boolean(),allSources:z.boolean(),allSensors:z.boolean(),
+  personIds:assistantIdListSchema,sourceIds:assistantIdListSchema,calendarSourceIds:assistantIdListSchema,sensorIds:assistantIdListSchema,
+  locale:z.enum(['en','nb']),theme:z.enum(['light','dark','system'])
+};
+function validAssistantCardOrder(value:{cards:string[];cardOrder:string[]}):boolean{return value.cardOrder.length===value.cards.length&&value.cardOrder.every((card)=>value.cards.includes(card));}
+const assistantDisplaySetupCreateSchema=z.object(assistantDisplaySetupFields).strict().refine(validAssistantCardOrder,{path:['cardOrder'],message:'card_order_must_match_cards'});
+const assistantDisplaySetupUpdateSchema=z.object({...assistantDisplaySetupFields,expectedRevision:z.number().int().positive()}).strict().refine(validAssistantCardOrder,{path:['cardOrder'],message:'card_order_must_match_cards'});
+const assistantDisplayUpdateSchema=z.object({
+  name:z.string().trim().min(1).max(80).optional(),setupId:assistantUuidSchema.optional(),locale:z.enum(['en','nb']).nullable().optional(),theme:z.enum(['light','dark','system']).nullable().optional(),
+  privacyMode:z.boolean().optional(),externalItemsEnabled:z.boolean().optional(),birthdayMode:z.enum(['off','all']).optional(),personIdsOverride:assistantIdListSchema.nullable().optional(),
+  profilePersonIds:assistantIdListSchema.optional(),birthdayPersonIds:assistantIdListSchema.optional()
+}).strict().refine((value)=>Object.keys(value).length>0,'display_change_required').refine((value)=>!(value.birthdayMode!==undefined&&value.birthdayPersonIds!==undefined),{path:['birthdayPersonIds'],message:'conflicting_birthday_policy'});
+const assistantEmptySchema=z.object({}).strict();
 
 interface AuthContext {
   accountId: string;
@@ -1134,6 +1158,13 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
   const media=options.mediaImageNormalizer?new MediaService({normalizer:options.mediaImageNormalizer}):mediaService;
   await app.register(cookie);
   await app.register(multipart,{attachFieldsToBody:false,limits:{fileSize:PLAN_PDF_MAX_BYTES,files:1,fields:3,parts:4,fieldNameSize:40,fieldSize:512,headerPairs:20}});
+  app.addHook('onRequest',async(request)=>{
+    const authorization=request.headers.authorization;
+    const assistantBearer=typeof authorization==='string'&&new RegExp(`^Bearer ${ASSISTANT_TOKEN_PREFIX}`,'i').test(authorization);
+    if(!assistantBearer)return;
+    const routeUrl=request.routeOptions.url;
+    if(!routeUrl||!assistantRouteAllowlist.has(`${request.method} ${routeUrl}`))throw new DomainError('UNAUTHENTICATED',401);
+  });
   app.addHook('onSend',async(request,reply,payload)=>{
     const displayFence=displayResponseFences.get(request);displayResponseFences.delete(request);
     if(displayFence&&['GET','HEAD'].includes(request.method)&&reply.statusCode<400){
@@ -1178,7 +1209,8 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
       const planUpload=request.method==='POST'&&pathname==='/api/v1/plan-inbox';
       const integrationDelete=request.method==='DELETE'&&/^\/api\/v1\/integrations\/items\/[^/]+$/.test(pathname);
       const haMachineWrite=['POST','PATCH','DELETE'].includes(request.method)&&/^\/api\/v1\/ha\/(?:lists\/groceries\/items(?:\/[^/]+)?|messages(?:\/[^/]+(?:\/withdraw)?)?|calendars\/[^/]+\/events(?:\/[^/]+)?)$/.test(pathname);
-      if(integrationWrite||integrationDelete||haMachineWrite||planUpload)return;
+      const assistantWrite=typeof request.headers.authorization==='string'&&new RegExp(`^Bearer ${ASSISTANT_TOKEN_PREFIX}`,'i').test(request.headers.authorization)&&pathname.startsWith('/api/v1/assistant/');
+      if(integrationWrite||integrationDelete||haMachineWrite||planUpload||assistantWrite)return;
       if (runtime.secureCookies) throw new DomainError('CSRF_REQUIRED', 403);
       return;
     }
@@ -1200,6 +1232,43 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
   app.get('/api/v1/health', async () => {
     await pool.query('SELECT 1');
     return { status: 'ok', version: 1 };
+  });
+
+  const assistantActor=async(request:FastifyRequest):Promise<AssistantPrincipal>=>{
+    await durableRateLimit('assistant_access_ip',request.ip,600,60);
+    const actor=await assistantAccessService.authenticate(request.headers.authorization);
+    await durableRateLimit('assistant_access_key',actor.id,300,60);
+    await durableRateLimit('assistant_access_household',actor.householdId,600,60);
+    return actor;
+  };
+
+  app.get('/api/v1/households/:householdId/assistant-keys',async(request,reply)=>{
+    const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.manage');
+    reply.header('Cache-Control','private, no-store');return assistantAccessService.listKeys(auth);
+  });
+  app.post('/api/v1/households/:householdId/assistant-keys/:keyId/revoke',async(request,reply)=>{
+    const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.manage');parse(assistantEmptySchema,request.body??{});
+    reply.header('Cache-Control','private, no-store');return assistantAccessService.revokeKey(auth,params(request).keyId!);
+  });
+
+  app.get('/api/v1/assistant/people',async(request,reply)=>{const actor=await assistantActor(request);reply.header('Cache-Control','private, no-store');return assistantAccessService.people(actor);});
+  app.get('/api/v1/assistant/display-setups',async(request,reply)=>{const actor=await assistantActor(request);reply.header('Cache-Control','private, no-store');return assistantAccessService.displaySetups(actor);});
+  app.post('/api/v1/assistant/display-setups',async(request,reply)=>{const actor=await assistantActor(request),body=parse(assistantDisplaySetupCreateSchema,request.body);reply.header('Cache-Control','private, no-store');return reply.status(201).send(await assistantAccessService.createDisplaySetup(actor,body));});
+  app.patch('/api/v1/assistant/display-setups/:setupId',async(request,reply)=>{const actor=await assistantActor(request),body=parse(assistantDisplaySetupUpdateSchema,request.body);reply.header('Cache-Control','private, no-store');return assistantAccessService.updateDisplaySetup(actor,params(request).setupId!,body);});
+  app.get('/api/v1/assistant/displays',async(request,reply)=>{const actor=await assistantActor(request);reply.header('Cache-Control','private, no-store');return assistantAccessService.displays(actor);});
+  app.patch('/api/v1/assistant/displays/:displayId',async(request,reply)=>{const actor=await assistantActor(request),body=parse(assistantDisplayUpdateSchema,request.body);reply.header('Cache-Control','private, no-store');return assistantAccessService.updateDisplay(actor,params(request).displayId!,body);});
+  app.patch('/api/v1/assistant/displays/:displayId/plan-grant',async(request,reply)=>{const actor=await assistantActor(request),body=parse(displayPlanGrantSchema,request.body);reply.header('Cache-Control','private, no-store');return assistantAccessService.updatePlanGrant(actor,params(request).displayId!,body);});
+  app.get('/api/v1/assistant/displays/:displayId/board-read-grants',async(request,reply)=>{const actor=await assistantActor(request);reply.header('Cache-Control','private, no-store');return assistantAccessService.boardReadGrants(actor,params(request).displayId!);});
+  app.put('/api/v1/assistant/displays/:displayId/board-read-grants',async(request,reply)=>{const actor=await assistantActor(request),body=parse(displayBoardReadGrantSchema,request.body);reply.header('Cache-Control','private, no-store');return assistantAccessService.updateBoardReadGrants(actor,params(request).displayId!,body);});
+  app.get('/api/v1/assistant/plan-kinds',async(request,reply)=>{const actor=await assistantActor(request);reply.header('Cache-Control','private, no-store');return assistantAccessService.planKinds(actor);});
+  app.patch('/api/v1/assistant/plan-kinds/:kindId',async(request,reply)=>{const actor=await assistantActor(request),body=parse(planKindUpdateSchema,request.body);reply.header('Cache-Control','private, no-store');return assistantAccessService.updatePlanKind(actor,params(request).kindId!,body);});
+  app.get('/api/v1/assistant/operations/connections',async(request,reply)=>{const actor=await assistantActor(request);reply.header('Cache-Control','private, no-store');return assistantAccessService.operationalStatus(actor);});
+  app.post('/api/v1/assistant/plans',async(request,reply)=>{
+    const actor=await assistantActor(request);await durableRateLimit('assistant_plan_upload',actor.id,30,3600);
+    const outcome=await planInboxService.upload({kind:'assistant',...actor},await readPlanUpload(request));
+    const {planId,kindId,kindKey,subjectPersonId,receivedAt,duplicate}=outcome.response;
+    reply.header('Cache-Control','private, no-store');
+    return reply.status(outcome.created?201:200).send({ok:true,planId,kindId,kindKey,subjectPersonId,receivedAt,duplicate});
   });
 
   app.post('/api/v1/plan-inbox',async(request,reply)=>{
