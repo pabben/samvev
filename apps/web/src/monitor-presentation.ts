@@ -1,6 +1,6 @@
 import { ApiError } from "./api";
 import type { TranslationKey } from "./locales/en";
-import type { MonitorSource } from "./types";
+import type { Display, MonitorSource } from "./types";
 
 export type SchoolPresentationKind = 'school' | null;
 export interface MonitorPresentationUpdateBody {
@@ -13,6 +13,14 @@ export function monitorPresentationUpdateBody(kind: SchoolPresentationKind, scho
   if (!Number.isInteger(revision) || revision < 1) throw new Error('Invalid presentation revision');
   if (kind === 'school' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(schoolEndLocalTime)) throw new Error('Invalid school end time');
   return { expectedPresentationRevision: revision, presentationKind: kind, schoolEndLocalTime: kind === 'school' ? schoolEndLocalTime : null };
+}
+
+type DisplayAvailability = Pick<Display, 'id' | 'revoked_at'>;
+export const selectableDisplays = <T extends DisplayAvailability>(displays: T[]): T[] => displays.filter((display) => !display.revoked_at);
+/** Drops displays known to be revoked; ids missing from the list are kept so the server decides. */
+export function withoutRevokedDisplays(displayIds: string[], displays: DisplayAvailability[]): string[] {
+  const revoked = new Set(displays.filter((display) => display.revoked_at).map((display) => display.id));
+  return displayIds.filter((id) => !revoked.has(id));
 }
 
 export const taskErrorKey = (error: unknown): TranslationKey => {
