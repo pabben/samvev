@@ -33,6 +33,7 @@ import { MonitorsPanel } from "./monitors";
 import { PASSWORD_MAX_LENGTH, validateNewPasswordInput } from "./password-policy";
 
 import { PlanArchive } from "./plan-archive";
+import { AssistantAccess } from "./assistant-access";
 import { initialMemberTab, memberTabUrl, primaryMemberTab, type MemberTab } from "./member-navigation";
 
 export function MemberApp({
@@ -296,7 +297,7 @@ export function MemberApp({
             !loaded ? <Loading/> : <PlanArchive key={household} householdId={household} canManage={canManageHousehold} today={householdLocalDate(member.timezone)}
               people={people.filter(person=>canManageHousehold||person.id===member.person_id).map(person=>({id:person.id,displayName:person.display_name}))}/>
           ) : tab === "more" ? (
-            <><section className="section-heading"><div><p className="eyebrow">Samvev</p><h1>{t("more")}</h1><p>{t("hubMoreBody")}</p></div></section><div className="hub-more-grid"><button className="surface-card hub-more-card" onClick={() => setTab("displays")}><Icon name="display" size={30}/><h2>{t("displays")}</h2><p>{t("displaysBody")}</p></button><button className="surface-card hub-more-card" onClick={() => setTab("plans")}><Icon name="calendar" size={30}/><h2>{t("plans")}</h2><p>{t("plansMoreHint")}</p></button>{canAccessIntegrations && <button className="surface-card hub-more-card" onClick={() => setTab("integrations")}><Icon name="spark" size={30}/><h2>{t("integrations")}</h2><p>{t("calendarIntro")}</p></button>}{can("household.manage")&&<><section className="surface-card hub-experimental"><p className="eyebrow">{t("hubExperimental")}</p><button className="button" onClick={() => setTab("monitors")}>{t("monitors")}</button><button className="button" onClick={() => setTab("ai")}>{t("ai")}</button></section></>}</div></>
+            <><section className="section-heading"><div><p className="eyebrow">Samvev</p><h1>{t("more")}</h1><p>{t("hubMoreBody")}</p></div></section><div className="hub-more-grid"><button className="surface-card hub-more-card" onClick={() => setTab("displays")}><Icon name="display" size={30}/><h2>{t("displays")}</h2><p>{t("displaysBody")}</p></button><button className="surface-card hub-more-card" onClick={() => setTab("plans")}><Icon name="calendar" size={30}/><h2>{t("plans")}</h2><p>{t("plansMoreHint")}</p></button>{canAccessIntegrations && <button className="surface-card hub-more-card" onClick={() => setTab("integrations")}><Icon name="spark" size={30}/><h2>{t("integrations")}</h2><p>{t("calendarIntro")}</p></button>}{canManageHousehold&&<AssistantAccess key={household} householdId={household} zone={member.timezone}/>}{can("household.manage")&&<><section className="surface-card hub-experimental"><p className="eyebrow">{t("hubExperimental")}</p><button className="button" onClick={() => setTab("monitors")}>{t("monitors")}</button><button className="button" onClick={() => setTab("ai")}>{t("ai")}</button></section></>}</div></>
           ) : tab === "monitors" && can("household.manage") ? (
             <MonitorsPanel key={`${household}-${taskNavigation.key}`} initialTaskId={taskNavigation.taskId} initialPersonId={taskNavigation.personId} householdId={household} timezone={member.timezone} people={people} displays={displays}/>
           ) : tab === "ai" && can("household.manage") ? (
