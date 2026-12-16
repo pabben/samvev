@@ -124,6 +124,8 @@ test('assistant writes are explicitly scoped, sanitized and attributed',async()=
   assert.equal(status.statusCode,200);
   assert.doesNotMatch(status.body,/Synthetic private|synthetic-private|synthetic private|credential|ciphertext/i);
   assert.match(status.body,/ics/);
+  await pool.query(`UPDATE calendar_connections SET provider='home_assistant',last_error_code='CALENDAR_HA_REGISTRY_TOO_LARGE',last_sync_error_at=clock_timestamp(),last_sync_error_details=$2 WHERE integration_connection_id=$1`,[connection,JSON.stringify({reason:'calendar_ha_registry_too_large',observedBytes:17*1024*1024,maxBytes:16*1024*1024})]);
+  const boundedRegistryStatus=await app.inject({url:base+'/operations/connections',headers:bearer});assert.equal(boundedRegistryStatus.statusCode,200,boundedRegistryStatus.body);const safeRegistryError=boundedRegistryStatus.json().connections.find((item:{provider:string})=>item.provider==='home_assistant')?.error;assert.equal(safeRegistryError.code,'CALENDAR_HA_REGISTRY_TOO_LARGE');assert.deepEqual(safeRegistryError.details,{observedBytes:17*1024*1024,maxBytes:16*1024*1024});assert.ok(safeRegistryError.at);assert.equal(boundedRegistryStatus.body.includes('calendar_ha_registry_too_large'),false,'the operations endpoint exposes only the allowlisted error code and numeric diagnostics');
 
   const boundary='synthetic-assistant-multipart';
   const upload=await app.inject({

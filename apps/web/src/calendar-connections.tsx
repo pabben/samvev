@@ -111,7 +111,7 @@ function CalendarIcsSubscriptionEditor({connection,base,onClose,onSaved}:{connec
 export function CalendarConnectionSyncSummary({connection}:{connection:Pick<Connection,'state'|'errorCode'|'lastSyncSucceededAt'>}){
  const {t}=useI18n();
  if(connection.state==='error'){
-   return <p className="field-hint">{t(connection.errorCode==='CALENDAR_ICS_TOO_LARGE'?'calendarLatestSyncFailed':'calendarFailed')}</p>;
+   return <p className="field-hint">{t(['CALENDAR_ICS_TOO_LARGE','CALENDAR_HA_REGISTRY_TOO_LARGE'].includes(connection.errorCode??'')?'calendarLatestSyncFailed':'calendarFailed')}</p>;
  }
  const key=connection.lastSyncSucceededAt?'calendarSyncChecked':'calendarSyncNotChecked';
  return <p className="field-hint">{t(key)}</p>;
@@ -123,6 +123,14 @@ export function CalendarConnectionSyncStatus({connection,zone}:{
 }){
  const {t}=useI18n();
  const {errorCode,state,lastSyncSucceededAt,lastSyncError}=connection;
+ if(connection.provider==='home_assistant'&&errorCode==='CALENDAR_HA_REGISTRY_TOO_LARGE'){
+   return <CalendarErrorNotice error={new ApiError(errorCode,413,lastSyncError?.details??undefined)} syncStatus={{
+     failedAt:lastSyncError?.failedAt,
+     showStaleContent:Boolean(lastSyncSucceededAt)&&connection.sources.some(source=>source.enabled),
+     showDownloadAction:false,
+     zone,
+   }}/>;
+ }
  if(connection.provider==='ics'&&errorCode==='CALENDAR_ICS_TOO_LARGE'){
    const details=lastSyncError?.details??undefined;
    return <CalendarErrorNotice error={new ApiError(errorCode,413,details)} syncStatus={{

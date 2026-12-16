@@ -11,6 +11,11 @@ import { createPinnedLookup, type PinnedAddress } from '../pinned-lookup.ts';
 import { normalizeHomeAssistantOrigin, type ProviderRuntimeConfig } from './provider-config.ts';
 
 const MAX_RESPONSE_BYTES=2*1024*1024;
+// Entity registries can legitimately be much larger than a calendar/state
+// response. Keep a separate hard cap so growth in HA metadata cannot make the
+// worker unbounded while ordinary calendar content keeps its existing limit.
+export const MAX_HOME_ASSISTANT_REGISTRY_BYTES=16*1024*1024;
+const MAX_HOME_ASSISTANT_REGISTRY_ENTRIES=50_000;
 const TIMEOUT_MS=15_000;
 const MAX_CALENDAR_EVENTS=500;
 type JsonObject=Record<string,any>;
@@ -67,24 +72,25 @@ function websocketFrame(payload:string|Buffer,opcode=0x1):Buffer{
 }
 
 class WebSocketReader{
-  private buffer=Buffer.alloc(0);private waiters:Array<()=>void>=[];private error:unknown;
-  constructor(private readonly socket:Socket|TLSSocket,private readonly deadline:{epochMs:number;monotonicMs:number},private readonly control:boolean){socket.on('data',(chunk:Buffer)=>{if(this.buffer.length+chunk.length>MAX_RESPONSE_BYTES+16){this.error=new Error('buffer');socket.destroy();}else this.buffer=Buffer.concat([this.buffer,chunk]);this.wake();});socket.on('error',(error)=>{this.error=error;this.wake();});socket.on('close',()=>{this.error??=new Error('closed');this.wake();});}
+  private buffers:Buffer[]=[];private bufferedBytes=0;private waiters:Array<()=>void>=[];private error:unknown;
+  constructor(private readonly socket:Socket|TLSSocket,private readonly deadline:{epochMs:number;monotonicMs:number},private readonly control:boolean,private readonly maxMessageBytes=MAX_RESPONSE_BYTES,private readonly oversizeReason?:string){socket.on('data',(chunk:Buffer)=>{const observedBytes=this.bufferedBytes+chunk.length;if(observedBytes>this.maxMessageBytes+16){this.error=this.tooLarge(observedBytes);socket.destroy();}else{this.buffers.push(chunk);this.bufferedBytes=observedBytes;}this.wake();});socket.on('error',(error)=>{this.error=error;this.wake();});socket.on('close',()=>{this.error??=new Error('closed');this.wake();});}
+  private tooLarge(observedBytes:number){return this.oversizeReason?new DomainError('CALENDAR_HA_REGISTRY_TOO_LARGE',413,{reason:this.oversizeReason,observedBytes,maxBytes:this.maxMessageBytes}):new DomainError('MONITOR_SOURCE_TOO_LARGE',413);}
   private wake(){for(const waiter of this.waiters.splice(0))waiter();}
-  private async need(bytes:number):Promise<void>{while(this.buffer.length<bytes){if(this.error)throw this.error;const remaining=Math.min(this.deadline.epochMs-Date.now(),this.deadline.monotonicMs-performance.now());if(remaining<=0){this.socket.destroy();throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:this.control?'home_assistant_control_dispatch_expired':'home_assistant_unavailable'});}await new Promise<void>((resolve,reject)=>{const waiter=()=>{clearTimeout(timeout);resolve();};const timeout=setTimeout(()=>{const index=this.waiters.indexOf(waiter);if(index>=0)this.waiters.splice(index,1);this.socket.destroy();reject(new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:this.control?'home_assistant_control_dispatch_expired':'home_assistant_unavailable'}));},remaining);this.waiters.push(waiter);});}}
-  async bytes(count:number):Promise<Buffer>{await this.need(count);const value=this.buffer.subarray(0,count);this.buffer=this.buffer.subarray(count);return value;}
+  private async need(bytes:number):Promise<void>{while(this.bufferedBytes<bytes){if(this.error)throw this.error;const remaining=Math.min(this.deadline.epochMs-Date.now(),this.deadline.monotonicMs-performance.now());if(remaining<=0){this.socket.destroy();throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:this.control?'home_assistant_control_dispatch_expired':'home_assistant_unavailable'});}await new Promise<void>((resolve,reject)=>{const waiter=()=>{clearTimeout(timeout);resolve();};const timeout=setTimeout(()=>{const index=this.waiters.indexOf(waiter);if(index>=0)this.waiters.splice(index,1);this.socket.destroy();reject(new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:this.control?'home_assistant_control_dispatch_expired':'home_assistant_unavailable'}));},remaining);this.waiters.push(waiter);});}}
+  async bytes(count:number):Promise<Buffer>{if(count===0)return Buffer.alloc(0);await this.need(count);this.bufferedBytes-=count;const first=this.buffers[0]!;if(first.length>=count){const value=first.subarray(0,count);if(first.length===count)this.buffers.shift();else this.buffers[0]=first.subarray(count);return value;}const value=Buffer.allocUnsafe(count);let offset=0;while(offset<count){const chunk=this.buffers.shift()!,take=Math.min(chunk.length,count-offset);chunk.copy(value,offset,0,take);offset+=take;if(take<chunk.length)this.buffers.unshift(chunk.subarray(take));}return value;}
   async message():Promise<JsonObject>{
     const first=await this.bytes(2),opcode=first[0]!&0x0f,masked=Boolean(first[1]!&0x80),final=Boolean(first[0]!&0x80);let length=first[1]!&0x7f;
-    if(length===126)length=(await this.bytes(2)).readUInt16BE(0);else if(length===127){const wide=(await this.bytes(8)).readBigUInt64BE(0);if(wide>BigInt(MAX_RESPONSE_BYTES))throw new DomainError('MONITOR_SOURCE_TOO_LARGE',413);length=Number(wide);}
-    if(masked||!final||length>MAX_RESPONSE_BYTES)throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_websocket_invalid'});
+    if(length===126)length=(await this.bytes(2)).readUInt16BE(0);else if(length===127){const wide=(await this.bytes(8)).readBigUInt64BE(0);if(wide>BigInt(this.maxMessageBytes))throw this.tooLarge(wide>BigInt(Number.MAX_SAFE_INTEGER)?Number.MAX_SAFE_INTEGER:Number(wide));length=Number(wide);}
+    if(masked||!final)throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_websocket_invalid'});if(length>this.maxMessageBytes)throw this.tooLarge(length);
     if(opcode===0x8)throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_websocket_closed'});
     if(opcode===0x9){const ping=await this.bytes(length);this.socket.write(websocketFrame(ping,0x0a));return this.message();}
     if(opcode!==0x1)throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_websocket_invalid'});
-    let result:unknown;try{result=JSON.parse((await this.bytes(length)).toString('utf8'));}catch{throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_websocket_invalid'});}
+    const payload=await this.bytes(length);let result:unknown;try{result=JSON.parse(payload.toString('utf8'));}catch{throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_websocket_invalid'});}
     if(!result||typeof result!=='object'||Array.isArray(result))throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_websocket_invalid'});return result as JsonObject;
   }
 }
 
-async function websocketCommands(origin:string,accessToken:string,commands:Array<{id:number;type:string;[key:string]:unknown}>,timeoutMs=TIMEOUT_MS,addressLookup:AddressLookup=defaultAddressLookup,absoluteDeadline?:HomeAssistantControlDeadline):Promise<JsonObject[]>{
+async function websocketCommands(origin:string,accessToken:string,commands:Array<{id:number;type:string;[key:string]:unknown}>,timeoutMs=TIMEOUT_MS,addressLookup:AddressLookup=defaultAddressLookup,absoluteDeadline?:HomeAssistantControlDeadline,maxMessageBytes=MAX_RESPONSE_BYTES,oversizeReason?:string):Promise<JsonObject[]>{
   const deadline=absoluteDeadline??{epochMs:Date.now()+timeoutMs,monotonicMs:performance.now()+timeoutMs},remainingMs=()=>Math.min(deadline.epochMs-Date.now(),deadline.monotonicMs-performance.now());
   const url=new URL(normalizeHomeAssistantOrigin(origin));
   const target=await new Promise<PinnedAddress>((resolve,reject)=>{const remaining=remainingMs();if(remaining<=0)return reject(new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:absoluteDeadline?'home_assistant_control_dispatch_expired':'home_assistant_unavailable'}));const timer=setTimeout(()=>reject(new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:absoluteDeadline?'home_assistant_control_dispatch_expired':'home_assistant_unavailable'})),remaining);pinned(url.origin,addressLookup).then((value)=>{clearTimeout(timer);resolve(value);},(error)=>{clearTimeout(timer);reject(error);});});
@@ -98,7 +104,7 @@ async function websocketCommands(origin:string,accessToken:string,commands:Array
     const marker=head.indexOf('\r\n\r\n'),headers=head.subarray(0,marker).toString('latin1'),rest=head.subarray(marker+4);
     const accept=createHash('sha1').update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
     if(!/^HTTP\/1\.1 101 /i.test(headers)||!new RegExp(`^Sec-WebSocket-Accept: ${accept.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}$`,'mi').test(headers))throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_websocket_invalid'});
-    const reader=new WebSocketReader(socket,deadline,Boolean(absoluteDeadline));if(rest.length)socket.unshift(rest);
+    const reader=new WebSocketReader(socket,deadline,Boolean(absoluteDeadline),maxMessageBytes,oversizeReason);if(rest.length)socket.unshift(rest);
     const required=await reader.message();if(required.type!=='auth_required')throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_websocket_invalid'});
     socket.write(websocketFrame(JSON.stringify({type:'auth',access_token:accessToken})));const auth=await reader.message();if(auth.type==='auth_invalid')throw new DomainError('CONFLICT',409,{reason:'calendar_reauthorization_required'});if(auth.type!=='auth_ok')throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_websocket_invalid'});
     const results:JsonObject[]=[];for(const command of commands){if(remainingMs()<=0)throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:absoluteDeadline?'home_assistant_control_dispatch_expired':'home_assistant_unavailable'});socket.write(websocketFrame(JSON.stringify(command)));const response=await reader.message();if(response.id!==command.id||response.type!=='result'||response.success!==true)throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_command_failed'});results.push(response.result as JsonObject);}
@@ -107,6 +113,7 @@ async function websocketCommands(origin:string,accessToken:string,commands:Array
 }
 
 export interface HomeAssistantSource{externalId:string;name:string;provenance:Record<string,unknown>;sourceWarning?:string;}
+export type HomeAssistantRegistry=ReadonlyArray<JsonObject>;
 export interface HomeAssistantTemperatureCandidate{externalId:string;entityId:string;identityKind:'registry'|'entity';name:string;nativeUnit?:string;provenance:Record<string,unknown>;}
 export interface HomeAssistantTemperatureObservation{value:number|null;unit:string|null;status:'current'|'unavailable';lastReportedAt:string|null;lastUpdatedAt:string|null;fetchedAt:string;reason?:'unavailable'|'unknown'|'invalid_value'|'invalid_unit'|'invalid_type';}
 export type HomeAssistantControlAction='light.turn_on'|'light.turn_off'|'cover.open_cover';
@@ -156,20 +163,24 @@ export class HomeAssistantClient{
     return{accessToken,refreshToken,expiresAt:new Date(Date.now()+expiresIn*1000).toISOString(),scopes:['home_assistant_instance_token'],providerSubject:'retained'};
   }
   async revoke(config:ProviderRuntimeConfig,token:string):Promise<'confirmed'>{const response=await request(config.origin!,'/auth/revoke',{method:'POST',form:new URLSearchParams({token}),maxBytes:64*1024},this.requestTimeoutMs,this.addressLookup);if(response.status<200||response.status>=300)throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_unavailable'});return'confirmed';}
-  async listSources(config:ProviderRuntimeConfig,accessToken:string):Promise<HomeAssistantSource[]>{
-    const [registry]=await websocketCommands(config.origin!,accessToken,[{id:1,type:'config/entity_registry/list'}],this.websocketTimeoutMs,this.addressLookup);if(!Array.isArray(registry))throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_registry_invalid'});
+  async loadRegistry(config:ProviderRuntimeConfig,accessToken:string):Promise<HomeAssistantRegistry>{
+    const [registry]=await websocketCommands(config.origin!,accessToken,[{id:1,type:'config/entity_registry/list'}],this.websocketTimeoutMs,this.addressLookup,undefined,MAX_HOME_ASSISTANT_REGISTRY_BYTES,'calendar_ha_registry_too_large');
+    if(!Array.isArray(registry)||registry.length>MAX_HOME_ASSISTANT_REGISTRY_ENTRIES)throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_registry_invalid'});return registry;
+  }
+  async listSources(config:ProviderRuntimeConfig,accessToken:string,preparedRegistry?:HomeAssistantRegistry):Promise<HomeAssistantSource[]>{
+    const registry=preparedRegistry??await this.loadRegistry(config,accessToken);
     const registered=new Map<string,JsonObject>();for(const entry of registry){if(entry&&typeof entry==='object'&&typeof entry.id==='string'&&entry.id.length<=512&&typeof entry.entity_id==='string'&&/^calendar\.[a-z0-9_]+$/.test(entry.entity_id))registered.set(entry.entity_id,entry);}
     const response=await request(config.origin!,'/api/calendars',{method:'GET',token:accessToken},this.requestTimeoutMs,this.addressLookup);const calendars=json(response,'resource');if(!Array.isArray(calendars)||calendars.length>500)throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_response_invalid'});
     return calendars.flatMap((calendar:any)=>{const entityId=typeof calendar?.entity_id==='string'&&/^calendar\.[a-z0-9_]+$/.test(calendar.entity_id)?calendar.entity_id:'';if(!entityId)return[];const entry=registered.get(entityId);if(entry?.platform==='samvev')return[];const isSpond=entry?.platform==='spond_tracker',name=typeof calendar.name==='string'?calendar.name:entityId;return[{externalId:entry?String(entry.id):`entity:${entityId}`,name:name.slice(0,200),provenance:{integrationDomain:isSpond?'spond_tracker':'home_assistant',entityId,platform:'calendar',identityKind:entry?'registry':'entity',registryId:entry?String(entry.id):null,configEntryId:typeof entry?.config_entry_id==='string'?entry.config_entry_id:null,...(isSpond?{validatedContractVersion:'0.12.2',referenceCommit:'0d8efdd'}:{})},...(isSpond?{sourceWarning:'home_assistant_spond_bounded_cache_status_and_first_name_identity_limitations'}:entry?{}:{sourceWarning:'home_assistant_entity_id_identity_rename_not_guaranteed'})}];});
   }
-  async listTemperatureSensors(config:ProviderRuntimeConfig,accessToken:string):Promise<HomeAssistantTemperatureCandidate[]>{
-    const [registry]=await websocketCommands(config.origin!,accessToken,[{id:1,type:'config/entity_registry/list'}],this.websocketTimeoutMs,this.addressLookup);if(!Array.isArray(registry)||registry.length>20_000)throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_registry_invalid'});
+  async listTemperatureSensors(config:ProviderRuntimeConfig,accessToken:string,preparedRegistry?:HomeAssistantRegistry):Promise<HomeAssistantTemperatureCandidate[]>{
+    const registry=preparedRegistry??await this.loadRegistry(config,accessToken);
     const candidates=registry.filter((entry:any)=>!entry?.disabled_by&&typeof entry?.entity_id==='string'&&/^sensor\.[a-z0-9_]+$/.test(entry.entity_id));if(candidates.length>2000)throw new DomainError('MONITOR_SOURCE_TOO_LARGE',413,{reason:'home_assistant_sensor_registry_too_large'});
     return candidates.map((entry:any)=>{const entityId=entry.entity_id as string,registryId=typeof entry.id==='string'&&entry.id.length<=512?entry.id:undefined,name=typeof entry.name==='string'&&entry.name?entry.name:typeof entry.original_name==='string'&&entry.original_name?entry.original_name:entityId,nativeUnit=typeof entry.unit_of_measurement==='string'?entry.unit_of_measurement:undefined,deviceClass=entry.device_class??entry.original_device_class;return{externalId:registryId??`entity:${entityId}`,entityId,identityKind:registryId?'registry':'entity',name:name.slice(0,200),...(nativeUnit?{nativeUnit:nativeUnit.slice(0,24)}:{}),provenance:{integrationDomain:'home_assistant',platform:'sensor',registryId:registryId??null,entityId,deviceClass:typeof deviceClass==='string'?deviceClass:null,requiresTargetedTemperatureValidation:true}};});
   }
-  async listEvents(config:ProviderRuntimeConfig,accessToken:string,sourceIdentity:string,window:{from:string;to:string}){
+  async listEvents(config:ProviderRuntimeConfig,accessToken:string,sourceIdentity:string,window:{from:string;to:string},preparedRegistry?:HomeAssistantRegistry){
     if(!sourceIdentity||sourceIdentity.length>512)throw new DomainError('VALIDATION_FAILED',400,{reason:'home_assistant_calendar_identity_invalid'});
-    const [registry]=await websocketCommands(config.origin!,accessToken,[{id:1,type:'config/entity_registry/list'}],this.websocketTimeoutMs,this.addressLookup);if(!Array.isArray(registry))throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_registry_invalid'});
+    const registry=preparedRegistry??await this.loadRegistry(config,accessToken);
     const entry=sourceIdentity.startsWith('entity:')?undefined:registry.find((candidate:any)=>candidate&&candidate.id===sourceIdentity);
     const fallback=sourceIdentity.startsWith('entity:')?sourceIdentity.slice(7):'';
     const identityEntry=entry??registry.find((candidate:any)=>candidate&&candidate.entity_id===fallback);
@@ -189,8 +200,7 @@ export class HomeAssistantClient{
 // Narrow wire helpers are shared with the separate control client. Calendar
 // synchronization itself has no service-call method and remains read-only.
 export async function listHomeAssistantControlRegistry(config:ProviderRuntimeConfig,accessToken:string):Promise<HomeAssistantControlEntity[]>{
-  const [registry]=await websocketCommands(config.origin!,accessToken,[{id:1,type:'config/entity_registry/list'}]);
-  if(!Array.isArray(registry)||registry.length>20_000)throw new DomainError('MONITOR_SOURCE_UNAVAILABLE',502,{reason:'home_assistant_registry_invalid'});
+  const registry=await new HomeAssistantClient().loadRegistry(config,accessToken);
   const result:HomeAssistantControlEntity[]=[];
   for(const entry of registry){
     if(!entry||typeof entry!=='object'||entry.disabled_by||typeof entry.id!=='string'||entry.id.length<1||entry.id.length>512||typeof entry.entity_id!=='string')continue;
