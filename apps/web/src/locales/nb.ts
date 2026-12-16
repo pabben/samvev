@@ -659,6 +659,7 @@ export const nb: Record<TranslationKey, string> = {
   CALENDAR_ICS_PARSE_LIMIT: "Kalenderbehandlingen overskred den sikre minnegrensen. Prøv en enklere kalender.",
   CALENDAR_ICS_PARSE_TIMEOUT: "Kalenderbehandlingen overskred den sikre tidsgrensen. Gjør kalenderen enklere og prøv igjen.",
   CALENDAR_ICS_TIMEOUT: "Kalendertjenesten svarte ikke innen 15 sekunder. Prøv igjen senere.",
+  CALENDAR_HA_REGISTRY_TOO_LARGE: "Home Assistants enhetsregister er større enn Samvevs sikkerhetsgrense. Kalenderne ble ikke hentet. Be Home Assistant-administratoren gjennomgå registeret før du prøver igjen.",
   CALENDAR_ICS_TOO_LARGE: "ICS-kalenderen overskred en trygg importgrense. Reduser størrelsen eller eldre historikk og prøv igjen.",
   CALENDAR_ICS_UNSUPPORTED: "Adressen returnerer ikke en støttet ICS-kalender. Bruk iCal-/ICS-abonnementslenken.",
   CALENDAR_ICS_URL_CHANGED: "Abonnementsadressen er endret. Eksisterende avtaler beholdes til den nye adressen er synkronisert.",

@@ -126,3 +126,19 @@ test("connection summary prioritizes a failed attempt over an earlier successful
   assert.ok(summary('setup',null).includes(strings.calendarSyncNotChecked));
  }
 });
+
+test('Home Assistant registry failure shows timestamp and stale data guidance without ICS instructions',()=>{
+ const failedAt='2026-12-16T20:00:00Z';
+ for(const locale of ['nb','en'] as const){
+  const strings=locale==='nb'?nb:en;
+  const output=renderToStaticMarkup(createElement(LocaleProvider,{locale,children:createElement(CalendarConnectionSyncStatus,{
+   connection:{provider:'home_assistant',state:'error',errorCode:'CALENDAR_HA_REGISTRY_TOO_LARGE',sources:[{enabled:true}],
+    lastSyncSucceededAt:'2026-12-05T15:42:00Z',lastSyncError:{failedAt,details:{reason:'calendar_ha_registry_too_large',maxBytes:16*1048576}}},
+   zone:'Europe/Oslo',
+  })}));
+  assert.ok(output.includes(strings.CALENDAR_HA_REGISTRY_TOO_LARGE));
+  assert.ok(output.includes(strings.calendarStaleContent));
+  assert.match(output,/2026-12-16T20:00:00Z/);
+  assert.doesNotMatch(output,/SAMVEV_ICS_MAX_BYTES|\{\w+\}/);
+ }
+});

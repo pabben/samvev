@@ -658,6 +658,7 @@ export const en = {
   CALENDAR_ICS_PARSE_LIMIT: "Calendar parsing exceeded its safe memory limit. Try a less complex calendar.",
   CALENDAR_ICS_PARSE_TIMEOUT: "Calendar parsing exceeded its safe time limit. Reduce the calendar’s complexity and try again.",
   CALENDAR_ICS_TIMEOUT: "The calendar service did not respond within 15 seconds. Try again later.",
+  CALENDAR_HA_REGISTRY_TOO_LARGE: "The Home Assistant entity registry exceeded Samvev’s safety limit. Calendar sync could not run. Ask the Home Assistant administrator to review the registry before trying again.",
   CALENDAR_ICS_TOO_LARGE: "The ICS calendar exceeded a safe import limit. Reduce its size or historical content and try again.",
   CALENDAR_ICS_UNSUPPORTED: "This address does not return a supported ICS calendar. Use the iCal/ICS subscription link.",
   CALENDAR_ICS_URL_CHANGED: "The subscription address changed. Existing appointments are kept until the new address syncs successfully.",

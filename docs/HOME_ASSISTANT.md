@@ -154,3 +154,18 @@ sesjon eller eierautoritet endres mens lesingen pågår.
 De tidligere planene om Samvev-publicering til HA, dashboard-generering og
 allowlistede tjenester er fortsatt fremtidig scope. Denne read-only Spond-pakken
 implementerer ikke disse og gjør ikke HA til Samvevs bruker-/rettighetsdatabase.
+
+## Når kalenderregisteret er stort
+
+Home Assistant kan gi et større svar fra enhetsregisteret enn fra én kalender.
+Samvev bruker én registeroversikt per synkronisering for å finne gjeldende
+entity-ID-er for registrerte kilder. Registeret har en egen grense på 16 MiB.
+Grensen på 2 MiB for kalendersvar gjelder fortsatt.
+
+Hvis registeret overskrider grensen, viser Samvev årsak og tidspunkt samt
+siste gyldige kalenderinnhold der det finnes. Hvis én tilkoblet kalender
+feiler hos Home Assistant, kan andre kilder fortsatt synkroniseres. Utløpt
+Google-pålogging i Home Assistant må fornyes der.
+
+Migrering 076 utvider den validerte formen for lagrede synkfeil. Ved
+tilbakerulling kan skjemaet og historikken beholdes.

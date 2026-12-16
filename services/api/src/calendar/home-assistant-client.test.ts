@@ -2,14 +2,17 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer, type IncomingMessage } from 'node:http';
 import test from 'node:test';
-import { HomeAssistantClient } from './home-assistant-client.ts';
+import { HomeAssistantClient,MAX_HOME_ASSISTANT_REGISTRY_BYTES } from './home-assistant-client.ts';
 import type { ProviderRuntimeConfig } from './provider-config.ts';
 
 function serverFrame(value:unknown,opcode=1):Buffer{
   const body=Buffer.isBuffer(value)?value:Buffer.from(JSON.stringify(value));
   if(body.length<126)return Buffer.concat([Buffer.from([0x80|opcode,body.length]),body]);
-  const header=Buffer.alloc(4);header[0]=0x80|opcode;header[1]=126;header.writeUInt16BE(body.length,2);return Buffer.concat([header,body]);
+  if(body.length<=0xffff){const header=Buffer.alloc(4);header[0]=0x80|opcode;header[1]=126;header.writeUInt16BE(body.length,2);return Buffer.concat([header,body]);}
+  const header=Buffer.alloc(10);header[0]=0x80|opcode;header[1]=127;header.writeBigUInt64BE(BigInt(body.length),2);return Buffer.concat([header,body]);
 }
+
+function declaredServerFrame(length:number,opcode=1):Buffer{const header=Buffer.alloc(10);header[0]=0x80|opcode;header[1]=127;header.writeBigUInt64BE(BigInt(length),2);return header;}
 
 function takeClientFrames(buffer:Buffer):{messages:Record<string,unknown>[];rest:Buffer}{
   const messages:Record<string,unknown>[]=[];let offset=0;
@@ -130,6 +133,19 @@ test('Home Assistant websocket uses one absolute deadline even while the server 
   await new Promise<void>((resolve)=>server.listen(0,'127.0.0.1',resolve));t.after(()=>server.close());const address=server.address();assert.ok(address&&typeof address==='object');
   const config:ProviderRuntimeConfig={provider:'home_assistant',source:'database',revision:1,clientIdHash:'0'.repeat(64),clientId:'https://samvev.example',origin:`http://127.0.0.1:${address.port}`};
   const started=Date.now();await assert.rejects(new HomeAssistantClient(80).listSources(config,'synthetic-access'));assert.ok(Date.now()-started<750,'pings cannot extend the absolute websocket deadline');await Promise.race([socketClosed,new Promise((_,reject)=>setTimeout(()=>reject(new Error('client socket was not destroyed on deadline')),500))]);
+});
+
+test('Home Assistant entity registry has a separate bounded response budget above the calendar budget',async(t)=>{
+  let oversized=false,registryCommands=0;
+  const server=createServer();server.on('upgrade',(request,socket)=>{
+    const key=String(request.headers['sec-websocket-key']),accept=createHash('sha1').update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);socket.write(serverFrame({type:'auth_required'}));let pending=Buffer.alloc(0);
+    socket.on('data',(chunk)=>{pending=Buffer.concat([pending,chunk]);const parsed=takeClientFrames(pending);pending=Buffer.from(parsed.rest);for(const message of parsed.messages){if(message.type==='auth')socket.write(serverFrame({type:'auth_ok'}));else if(message.type==='config/entity_registry/list'){registryCommands++;if(oversized)socket.write(declaredServerFrame(MAX_HOME_ASSISTANT_REGISTRY_BYTES+1));else socket.write(serverFrame({id:message.id,type:'result',success:true,result:[{id:'registry-calendar',entity_id:'calendar.synthetic',platform:'local',synthetic_padding:'x'.repeat(2*1024*1024)}]}));}}});
+  });
+  await new Promise<void>((resolve)=>server.listen(0,'127.0.0.1',resolve));t.after(()=>server.close());const address=server.address();assert.ok(address&&typeof address==='object');
+  const config:ProviderRuntimeConfig={provider:'home_assistant',source:'database',revision:1,clientIdHash:'0'.repeat(64),clientId:'https://samvev.example',origin:`http://127.0.0.1:${address.port}`},client=new HomeAssistantClient();
+  const registry=await client.loadRegistry(config,'synthetic-access');assert.equal(registry.length,1,'a synthetic registry above the ordinary 2 MiB response cap is accepted within the dedicated bound');
+  oversized=true;await assert.rejects(client.loadRegistry(config,'synthetic-access'),(error:any)=>{assert.equal(error.code,'CALENDAR_HA_REGISTRY_TOO_LARGE');assert.deepEqual(error.details,{reason:'calendar_ha_registry_too_large',observedBytes:MAX_HOME_ASSISTANT_REGISTRY_BYTES+1,maxBytes:MAX_HOME_ASSISTANT_REGISTRY_BYTES});return true;});assert.equal(registryCommands,2);
 });
 
 test('Home Assistant HTTP deadline starts before DNS resolution',async()=>{
