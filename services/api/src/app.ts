@@ -1265,7 +1265,10 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
   app.get('/api/v1/assistant/operations/connections',async(request,reply)=>{const actor=await assistantActor(request);reply.header('Cache-Control','private, no-store');return assistantAccessService.operationalStatus(actor);});
   app.post('/api/v1/assistant/plans',async(request,reply)=>{
     const actor=await assistantActor(request);await durableRateLimit('assistant_plan_upload',actor.id,30,3600);
-    const outcome=await planInboxService.upload({kind:'assistant',...actor},await readPlanUpload(request));reply.header('Cache-Control','private, no-store');return reply.status(outcome.created?201:200).send(outcome.response);
+    const outcome=await planInboxService.upload({kind:'assistant',...actor},await readPlanUpload(request));
+    const {planId,kindId,kindKey,subjectPersonId,receivedAt,duplicate}=outcome.response;
+    reply.header('Cache-Control','private, no-store');
+    return reply.status(outcome.created?201:200).send({ok:true,planId,kindId,kindKey,subjectPersonId,receivedAt,duplicate});
   });
 
   app.post('/api/v1/plan-inbox',async(request,reply)=>{

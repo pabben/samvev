@@ -137,6 +137,8 @@ test('assistant writes are explicitly scoped, sanitized and attributed',async()=
   });
   assert.equal(upload.statusCode,201,upload.body);
   assert.doesNotMatch(upload.body,/synthetic-private|summary|original|credential/i);
+  assert.deepEqual(Object.keys(upload.json()).sort(),['duplicate','kindId','kindKey','ok','planId','receivedAt','subjectPersonId']);
+  assert.equal(upload.json().subjectPersonId,null);
   const plan=await pool.query<{id:string;kind_id:string}>(`SELECT id,kind_id FROM plans WHERE household_id=$1`,[householdId]);
   const saved=plan.rows[0]!;
   await pool.query(`UPDATE plans SET retention_until='2040-12-16'::date WHERE id=$1`,[saved.id]);
