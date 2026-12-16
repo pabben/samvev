@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ApiError } from '../src/api.ts';
-import { isWeatherSource, locationCandidates, monitorPresentationUpdateBody, monitorResultNotice, monitorResultNoticeKey, monitorValidationIssues, placeLabel, shouldShowAnswerEvidence, taskErrorKey } from '../src/monitor-presentation.ts';
+import { isWeatherSource, locationCandidates, monitorPresentationUpdateBody, monitorResultNotice, monitorResultNoticeKey, monitorValidationIssues, placeLabel, selectableDisplays, shouldShowAnswerEvidence, taskErrorKey, withoutRevokedDisplays } from '../src/monitor-presentation.ts';
 import { en } from '../src/locales/en.ts';
 import { nb } from '../src/locales/nb.ts';
 
@@ -17,6 +17,13 @@ test('weather and location failures have dedicated NB/EN recovery copy', () => {
   assert.equal(taskErrorKey(new ApiError('CALENDAR_SOURCE_USE_ICS',422)), 'calendarSourceUseIcs', 'the persisted calendar-specific code retains ICS guidance without unsafe URL details');
   assert.match(en.calendarSourceUseIcs,/Integrations.*ICS/);assert.match(nb.calendarSourceUseIcs,/Integrasjoner.*ICS/);
   assert.equal(taskErrorKey('REVISION_CONFLICT'), 'monitorErrorConflict');
+});
+
+test('revoked displays cannot be selected or carried over from a saved task', () => {
+  const displays = [{ id: 'removed', revoked_at: '2030-01-01T00:00:00Z' }, { id: 'active', revoked_at: null }];
+  assert.deepEqual(selectableDisplays(displays).map((display) => display.id), ['active']);
+  assert.deepEqual(withoutRevokedDisplays(['removed', 'active', 'not-listed'], displays), ['active', 'not-listed']);
+  assert.equal(taskErrorKey(new ApiError('MONITOR_TARGET_INVALID', 422)), 'monitorErrorTargets');
 });
 
 test('stored owner authorization failures stay distinct from the current actor permission error', () => {

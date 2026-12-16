@@ -182,7 +182,7 @@ export async function validateMonitorTargets(client:DbClient,actor:MonitorActor,
     client.query('SELECT id FROM persons WHERE household_id=$1 AND id=ANY($2::uuid[])',[actor.householdId,targets.personIds]),
     client.query('SELECT id FROM displays WHERE household_id=$1 AND id=ANY($2::uuid[]) AND revoked_at IS NULL',[actor.householdId,targets.displayIds])
   ]);
-  if(people.rowCount!==new Set(targets.personIds).size||displays.rowCount!==new Set(targets.displayIds).size)throw new DomainError('NOT_FOUND',404);
+  if(people.rowCount!==new Set(targets.personIds).size||displays.rowCount!==new Set(targets.displayIds).size)throw new DomainError('MONITOR_TARGET_INVALID',422);
   if(targets.displayIds.length){requireCapability(actor.capabilities,'message.publish.display');if(!actor.capabilities.includes('display.manage')){const permitted=await client.query('SELECT display_id FROM membership_display_grants WHERE household_id=$1 AND membership_id=$2 AND display_id=ANY($3::uuid[])',[actor.householdId,actor.membershipId,targets.displayIds]);if(permitted.rowCount!==new Set(targets.displayIds).size)throw new DomainError('FORBIDDEN',403);}}
 }
 export async function validateExistingMonitorTargets(client:DbClient,actor:MonitorActor,taskId:string):Promise<void>{
@@ -191,7 +191,7 @@ export async function validateExistingMonitorTargets(client:DbClient,actor:Monit
     client.query<{display_id:string}>('SELECT display_id FROM monitor_task_display_targets WHERE task_id=$1',[taskId])
   ]);
   try{await validateMonitorTargets(client,actor,{personIds:people.rows.map((item)=>item.person_id),displayIds:displays.rows.map((item)=>item.display_id)});}
-  catch(error){if(error instanceof DomainError&&(error.code==='NOT_FOUND'||error.code==='VALIDATION_FAILED'))throw new DomainError('MONITOR_TARGET_INVALID',422);throw error;}
+  catch(error){if(error instanceof DomainError&&error.code==='VALIDATION_FAILED')throw new DomainError('MONITOR_TARGET_INVALID',422);throw error;}
 }
 async function setTargets(client:DbClient,actor:MonitorActor,taskId:string,targets:Targets):Promise<void>{
   await validateMonitorTargets(client,actor,targets);

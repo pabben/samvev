@@ -5,7 +5,7 @@ import type { Display, MonitorExecution, MonitorRunResult, MonitorSource, Monito
 import type { TranslationKey } from "./locales/en";
 import { Field, Icon, Loading, useI18n } from "./ui";
 import { formatDate } from "./time";
-import { isWeatherSource, locationCandidates, monitorPresentationUpdateBody, monitorResultNotice, monitorResultNoticeKey, monitorValidationIssues, placeLabel, shouldShowAnswerEvidence, taskErrorKey } from "./monitor-presentation";
+import { isWeatherSource, locationCandidates, monitorPresentationUpdateBody, monitorResultNotice, monitorResultNoticeKey, monitorValidationIssues, placeLabel, selectableDisplays, shouldShowAnswerEvidence, taskErrorKey, withoutRevokedDisplays } from "./monitor-presentation";
 
 interface Draft {
   name: string; instruction: string; sourceUrl: string;
@@ -18,8 +18,8 @@ type MonitorPresentation = { kind: PresentationKind; schoolEndLocalTime: string 
 type PresentationDraft = { taskId: string; kind: PresentationKind; schoolEndLocalTime: string; revision: number; conflict: boolean };
 const presentationPath = (householdId: string, taskId: string) => `/households/${householdId}/monitors/${taskId}/presentation`;
 
-const empty = (displays: Display[]): Draft => ({ name: '', instruction: '', sourceUrl: '', checkIntervalMinutes: 1440, noticeDaysBefore: 1, noticeLocalTime: '18:00', subjectIds:[], personIds: [], displayIds: displays[0] ? [displays[0].id] : [] });
-const fromTask = (task: MonitorTask): Draft => ({ name: task.name, instruction: task.instruction, sourceUrl: task.sourceUrl ?? '', checkIntervalMinutes: task.checkIntervalMinutes, noticeDaysBefore: task.noticeDaysBefore, noticeLocalTime: task.noticeLocalTime, ...task.targets, subjectIds:task.subjects.personIds });
+const empty = (displays: Display[]): Draft => ({ name: '', instruction: '', sourceUrl: '', checkIntervalMinutes: 1440, noticeDaysBefore: 1, noticeLocalTime: '18:00', subjectIds:[], personIds: [], displayIds: selectableDisplays(displays).slice(0, 1).map((display) => display.id) });
+const fromTask = (task: MonitorTask, displays: Display[]): Draft => ({ name: task.name, instruction: task.instruction, sourceUrl: task.sourceUrl ?? '', checkIntervalMinutes: task.checkIntervalMinutes, noticeDaysBefore: task.noticeDaysBefore, noticeLocalTime: task.noticeLocalTime, personIds: task.targets.personIds, displayIds: withoutRevokedDisplays(task.targets.displayIds, displays), subjectIds:task.subjects.personIds });
 
 
 export function MonitorsPanel({ householdId, timezone, people, displays, initialPersonId, initialTaskId }: { householdId: string; timezone: string; people: Person[]; displays: Display[];initialPersonId?:string;initialTaskId?:string }) {
@@ -95,7 +95,7 @@ export function MonitorsPanel({ householdId, timezone, people, displays, initial
     const target = document.getElementById(focus);
     if (target) { target.focus(); setFocus(undefined); }
   }, [focus, formBusy, tasks, editing, error, results, deleting]);
-  const beginEdit = (task: MonitorTask | null) => { setEditing(task); setDraft(task ? fromTask(task) : empty(displays)); setError(undefined); setFocus('monitor-instruction'); };
+  const beginEdit = (task: MonitorTask | null) => { setEditing(task); setDraft(task ? fromTask(task, displays) : empty(displays)); setError(undefined); setFocus('monitor-instruction'); };
   const fail = (value: unknown, taskId?: string) => { if (value instanceof ApiError && value.code === 'OFFLINE') setPollFailed(true); setError({ value, taskId }); setFocus(taskId ? `monitor-error-${taskId}` : 'monitor-error'); };
   const submit = async () => {
     if (formOwner.current || (editing && pending.current.has(editing.id))) return;
@@ -216,7 +216,7 @@ export function MonitorsPanel({ householdId, timezone, people, displays, initial
       {candidates.length > 0 && <ul className="monitor-location-options">{candidates.map((place) => <li key={place}>
         {task && task.lifecycle.actions.edit.enabled && task.instruction.length + t('monitorLocationClarification', { place }).length < 2000 ? <button type="button" disabled={formBusy || Boolean(taskBusy[task.id])} onClick={() => {
           beginEdit(task);
-          setDraft({ ...fromTask(task), instruction: `${t('monitorLocationClarification', { place })}\n${task.instruction}` });
+          setDraft({ ...fromTask(task, displays), instruction: `${t('monitorLocationClarification', { place })}\n${task.instruction}` });
         }}>{t('monitorChooseLocation', { place })}</button> : place}
       </li>)}</ul>}
     </div>;
@@ -246,7 +246,7 @@ export function MonitorsPanel({ householdId, timezone, people, displays, initial
           <div className="form-grid"><Field label={t('monitorFrequency')}><select value={draft.checkIntervalMinutes} onChange={(e) => setDraft({ ...draft, checkIntervalMinutes: Number(e.target.value) })}>{![60, 360, 1440, 10080].includes(draft.checkIntervalMinutes) && <option value={draft.checkIntervalMinutes}>{t('monitorRuleScheduleValue', { minutes: draft.checkIntervalMinutes })}</option>}<option value={60}>{t('monitorHourly')}</option><option value={360}>{t('monitorSixHours')}</option><option value={1440}>{t('monitorDaily')}</option><option value={10080}>{t('monitorWeekly')}</option></select></Field><Field label={t('monitorDaysBefore')}><input type="number" min={0} max={30} required value={draft.noticeDaysBefore} onChange={(e) => setDraft({ ...draft, noticeDaysBefore: Number(e.target.value) })} /></Field><Field label={t('monitorNotice')}><input type="time" required value={draft.noticeLocalTime} onChange={(e) => setDraft({ ...draft, noticeLocalTime: e.target.value })} /></Field></div>
         </div></details>
         {!editing&&<fieldset><legend>{t('subjectsTitle')}</legend><p className="field-hint">{t('subjectsSeparateHint')}</p><label className="check"><input type="checkbox" checked={!draft.subjectIds.length} onChange={e=>{if(e.target.checked)setDraft({...draft,subjectIds:[]})}}/>{t('subjectsHousehold')}</label>{people.map(person=><label className="check" key={person.id}><input type="checkbox" checked={draft.subjectIds.includes(person.id)} onChange={e=>setDraft({...draft,subjectIds:e.target.checked?[...draft.subjectIds,person.id]:draft.subjectIds.filter(id=>id!==person.id)})}/>{person.display_name}</label>)}</fieldset>}
-        <fieldset><legend>{t('monitorRecipients')}</legend><div className="monitor-targets">{people.map((p) => <label key={p.id}><input type="checkbox" checked={draft.personIds.includes(p.id)} onChange={() => toggle('personIds', p.id)} />{p.display_name}</label>)}{displays.map((d) => <label key={d.id}><input type="checkbox" checked={draft.displayIds.includes(d.id)} onChange={() => toggle('displayIds', d.id)} />{d.name}</label>)}</div><p className="field-hint">{t('monitorRecipientsHint')}</p></fieldset>
+        <fieldset><legend>{t('monitorRecipients')}</legend><div className="monitor-targets">{people.map((p) => <label key={p.id}><input type="checkbox" checked={draft.personIds.includes(p.id)} onChange={() => toggle('personIds', p.id)} />{p.display_name}</label>)}{selectableDisplays(displays).map((d) => <label key={d.id}><input type="checkbox" checked={draft.displayIds.includes(d.id)} onChange={() => toggle('displayIds', d.id)} />{d.name}</label>)}</div><p className="field-hint">{t('monitorRecipientsHint')}</p></fieldset>
         <div className="card-actions"><button className="button primary" disabled={!draft.personIds.length && !draft.displayIds.length}>{formBusy ? t('monitorWorking') : t('monitorSaveDraft')}</button><button type="button" className="button" onClick={() => { setEditing(undefined); setFocus('monitor-title'); }}>{t('cancel')}</button></div>
       </fieldset>
     </form>}
