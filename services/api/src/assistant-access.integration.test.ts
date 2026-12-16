@@ -161,6 +161,18 @@ test('scope and request budgets are enforced independently of household membersh
   assert.equal((await app.inject({url:base+'/people',headers:bearer})).statusCode,200);
   assert.equal((await app.inject({url:base+'/displays',headers:bearer})).statusCode,403);
   assert.equal((await app.inject({url:base+'/plan-kinds',headers:bearer})).statusCode,403);
+  const target=(await pool.query<{id:string}>('SELECT id FROM displays WHERE household_id=$1 LIMIT 1',[householdId])).rows[0]!.id;
+  await pool.query("UPDATE assistant_access_keys SET scopes=ARRAY['mcp:displays:appearance:write','mcp:displays:layout:write'] WHERE id=$1",[keyId]);
+  for(const payload of [{theme:'light'},{privacyMode:true}]){
+    const write=await app.inject({method:'PATCH',url:`${base}/displays/${target}`,headers:bearer,payload});
+    assert.equal(write.statusCode,403);
+  }
+  const setup=(await pool.query<{id:string;revision:number}>('SELECT id,revision FROM display_setups WHERE household_id=$1 LIMIT 1',[householdId])).rows[0]!;
+  const setupWrite=await app.inject({method:'PATCH',url:`${base}/display-setups/${setup.id}`,headers:bearer,payload:{
+    expectedRevision:setup.revision,name:'Synthetic write-only attempt',cards:['plans'],cardOrder:['plans'],familyLayoutEnabled:false,
+    allSources:false,allSensors:false,personIds:[],sourceIds:[],calendarSourceIds:[],sensorIds:[],locale:'en',theme:'light',
+  }});
+  assert.equal(setupWrite.statusCode,403);
   await pool.query('UPDATE assistant_access_keys SET scopes=$2 WHERE id=$1',[keyId,fullScopes]);
   await pool.query(`UPDATE rate_limits SET attempts=10000,window_started_at=clock_timestamp()
     WHERE bucket='assistant_access_key' AND key_hash=$1`,[tokenHash(keyId)]);

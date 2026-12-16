@@ -17,6 +17,9 @@ export const ASSISTANT_SCOPES = [
 ] as const;
 export type AssistantScope = (typeof ASSISTANT_SCOPES)[number];
 const assistantScopeSet = new Set<string>(ASSISTANT_SCOPES);
+const displayLayoutScopes = ["mcp:displays:read", "mcp:displays:setup:read", "mcp:displays:layout:write"] as const;
+const displaySetupWriteScopes = [...displayLayoutScopes, "mcp:displays:appearance:write"] as const;
+const displayGrantWriteScopes = ["mcp:displays:read", "assistant:display-grants:write"] as const;
 const safeCalendarErrorCodes = new Set([
   "CALENDAR_AUTHORIZATION_UNAVAILABLE", "CALENDAR_CLIENT_CONFIGURATION_INVALID", "CALENDAR_CONSENT_DENIED", "CALENDAR_DEVICE_CODE_EXPIRED",
   "CALENDAR_ICS_ACCESS_DENIED", "CALENDAR_ICS_BUSY", "CALENDAR_ICS_HTTP_ERROR", "CALENDAR_ICS_INVALID", "CALENDAR_ICS_NETWORK_ERROR",
@@ -130,7 +133,7 @@ async function assistantAudit(
 export async function lockAssistantAuthority(
   client: DbClient,
   actor: AssistantPrincipal,
-  scope: AssistantScope,
+  scope: AssistantScope | readonly AssistantScope[],
 ) {
   const row = (
     await client.query<{ scopes: string[] }>(
@@ -143,7 +146,8 @@ export async function lockAssistantAuthority(
     )
   ).rows[0];
   if (!row) throw new DomainError("UNAUTHENTICATED", 401);
-  if (!row.scopes.includes(scope)) throw new DomainError("FORBIDDEN", 403);
+  const required = typeof scope === "string" ? [scope] : scope;
+  if (!required.every((permission) => row.scopes.includes(permission))) throw new DomainError("FORBIDDEN", 403);
   await client.query(
     `UPDATE assistant_access_keys SET last_used_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=$1`,
     [actor.id],
@@ -152,18 +156,11 @@ export async function lockAssistantAuthority(
 
 async function withAuthority<T>(
   actor: AssistantPrincipal,
-  scope: AssistantScope,
+  scope: AssistantScope | readonly AssistantScope[],
   operation: (client: DbClient) => Promise<T>,
 ): Promise<T> {
   return transaction(async (client) => {
     await lockAssistantAuthority(client, actor, scope);
-    return operation(client);
-  });
-}
-
-async function withAuthorities<T>(actor:AssistantPrincipal,scopes:AssistantScope[],operation:(client:DbClient)=>Promise<T>):Promise<T>{
-  return transaction(async(client)=>{
-    for(const scope of [...new Set(scopes)])await lockAssistantAuthority(client,actor,scope);
     return operation(client);
   });
 }
@@ -398,7 +395,7 @@ export class AssistantAccessService {
   }
 
   createDisplaySetup(actor: AssistantPrincipal, input: DisplaySetupInput) {
-    return withAuthority(actor, "mcp:displays:layout:write", async (client) => {
+    return withAuthority(actor, displaySetupWriteScopes, async (client) => {
       await validateSetupSelections(client, actor.householdId, input);
       const inserted = await client.query<{ id: string }>(
         `INSERT INTO display_setups(household_id,name,cards,card_order,family_layout_enabled,all_sources,all_sensors,locale,theme)
@@ -413,7 +410,7 @@ export class AssistantAccessService {
   }
 
   updateDisplaySetup(actor: AssistantPrincipal, setupId: string, input: DisplaySetupInput & { expectedRevision: number }) {
-    return withAuthority(actor, "mcp:displays:layout:write", async (client) => {
+    return withAuthority(actor, displaySetupWriteScopes, async (client) => {
       const current = (await client.query<{ revision: number }>(`SELECT revision FROM display_setups WHERE household_id=$1 AND id=$2 FOR UPDATE`, [actor.householdId, setupId])).rows[0];
       if (!current) throw new DomainError("NOT_FOUND", 404);
       if (current.revision !== input.expectedRevision) throw new DomainError("REVISION_CONFLICT", 409, { revision: current.revision });
@@ -436,11 +433,11 @@ export class AssistantAccessService {
   }
 
   updateDisplay(actor: AssistantPrincipal, displayId: string, input: DisplayUpdate) {
-    const fields=Object.keys(input),scopes:AssistantScope[]=[];
+    const fields=Object.keys(input),scopes:AssistantScope[]=["mcp:displays:read"];
     if(fields.some((key)=>["name","locale","theme"].includes(key)))scopes.push("mcp:displays:appearance:write");
-    if(fields.some((key)=>["setupId","privacyMode","externalItemsEnabled","birthdayMode","personIdsOverride"].includes(key)))scopes.push("mcp:displays:layout:write");
+    if(fields.some((key)=>["setupId","privacyMode","externalItemsEnabled","birthdayMode","personIdsOverride"].includes(key)))scopes.push(...displayLayoutScopes);
     if(fields.some((key)=>["profilePersonIds","birthdayPersonIds"].includes(key)))scopes.push("assistant:display-grants:write");
-    return withAuthorities(actor,scopes,async (client) => {
+    return withAuthority(actor,scopes,async (client) => {
       const current = (await client.query(`SELECT id FROM displays WHERE household_id=$1 AND id=$2 AND revoked_at IS NULL FOR UPDATE`, [actor.householdId, displayId])).rows[0];
       if (!current) throw new DomainError("NOT_FOUND", 404);
       if (input.setupId) {
@@ -466,7 +463,7 @@ export class AssistantAccessService {
   }
 
   updatePlanGrant(actor: AssistantPrincipal, displayId: string, input: { expectedRevision: number; summaryRead: boolean; originalRead: boolean }) {
-    return withAuthority(actor, "assistant:display-grants:write", async (client) => {
+    return withAuthority(actor, displayGrantWriteScopes, async (client) => {
       const current = (await client.query<{ revision: number }>(`SELECT revision FROM display_plan_grants WHERE household_id=$1 AND display_id=$2 FOR UPDATE`, [actor.householdId, displayId])).rows[0];
       if (!current) throw new DomainError("NOT_FOUND", 404);
       if (current.revision !== input.expectedRevision) throw new DomainError("REVISION_CONFLICT", 409, { revision: current.revision });
@@ -485,7 +482,7 @@ export class AssistantAccessService {
   }
 
   updateBoardReadGrants(actor: AssistantPrincipal, displayId: string, input: { expectedRevision: number; groceryRead: boolean; dinnerRead: boolean }) {
-    return withAuthority(actor, "assistant:display-grants:write", async (client) => {
+    return withAuthority(actor, displayGrantWriteScopes, async (client) => {
       const current = (await client.query<{ revision: number }>(`SELECT revision FROM display_board_read_grants WHERE household_id=$1 AND display_id=$2 FOR UPDATE`, [actor.householdId, displayId])).rows[0];
       if (!current) throw new DomainError("NOT_FOUND", 404);
       if (current.revision !== input.expectedRevision) throw new DomainError("REVISION_CONFLICT", 409, { revision: current.revision });
@@ -503,7 +500,7 @@ export class AssistantAccessService {
   }
 
   updatePlanKind(actor: AssistantPrincipal, kindId: string, input: { expectedRevision: number; nameNb: string; nameEn: string; retentionMonths: number | null }) {
-    return withAuthority(actor, "assistant:plan-kinds:write", async (client) => {
+    return withAuthority(actor, ["assistant:plan-kinds:read", "assistant:plan-kinds:write"], async (client) => {
       const row = (await client.query<any>(
         `UPDATE plan_kinds SET name_nb=$3,name_en=$4,retention_months=$5,revision=revision+1,updated_at=clock_timestamp()
          WHERE household_id=$1 AND id=$2 AND revision=$6
