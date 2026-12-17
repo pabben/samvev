@@ -120,13 +120,44 @@ skolekontoer er fortsatt underlagt organisasjonens samtykke- og tilgangsregler.
 Samvev bruker også OpenID-scope-ene `openid` og `email` for å kjenne igjen
 kontoen på tvers av de to innloggingsmåtene.
 
-Nettleserflyten finnes fortsatt for eksisterende registreringer som har
-Web-returadresse og klienthemmelighet. Den bruker de opprinnelige
-`Calendars.ReadBasic`, `offline_access`, `openid` og `email`-tilgangene.
-Bruk en Entra-katalog du har tilgang til, eller be katalogadministratoren om
-hjelp ved organisasjonsbegrensninger.
-[Registrering](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) ·
-[Enhetskodeflyt](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code)
+**Microsoft – nettleser med Entra:** Familiemedlemmer logger først inn med
+sin vanlige Samvev-konto. Microsoft-samtykket gjelder bare lesing av
+Outlook-kalender og identifisering av den tilkoblede kalenderkontoen.
+
+1. I [Entra → App registrations](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade),
+   velg **New registration**. Velg organisasjonskataloger og personlige
+   Microsoft-kontoer hvis begge skal støttes. Da bruker Samvev tenant `common`.
+2. Under **Authentication → Add a platform**, velg **Web** og registrer
+   `https://samvev.pabben.org/api/v1/calendar/oauth/microsoft/callback` nøyaktig,
+   uten avsluttende skråstrek. For andre installasjoner kopierer du adressen som
+   Samvev viser. Nettleserflyten krever ingen offentlig klientflyt.
+3. Under **API permissions → Add a permission → Microsoft Graph → Delegated permissions**
+   velger du `Calendars.Read` og `offline_access`. Samvev ber også om OpenID
+   `openid` og `email` for å kjenne igjen kalenderkontoen. Bruk ingen
+   applikasjonstillatelser eller skrivetilganger. Organisasjonens samtykkeregler
+   gjelder. Eldre koblinger kan fornye sitt eksisterende `Calendars.ReadBasic`-samtykke.
+4. Under **Certificates & secrets → Client secrets → New client secret**
+   oppretter du en hemmelighet. Kopier **Value** mens den vises. Åpne
+   [Outlook-oppsettet i Samvev](https://samvev.pabben.org/?tab=integrations&setup=microsoft)
+   som installasjonsadministrator og velg **Alternativ: nettleser med returadresse**.
+   Fyll inn **Application (client) ID**, tenant og **Klienthemmelighetens verdi**.
+   Lim hemmeligheten direkte i feltet. Samvev lagrer den kryptert.
+5. Velg Outlook under Integrasjoner. Hvis enhetskode tilbys, velg
+   **Logg inn i nettleser i stedet**. Godkjenn hos Microsoft, velg kalender,
+   forhåndsvis og aktiver ønsket deling.
+
+Se [Microsofts Entra-veiledning](https://learn.microsoft.com/en-us/graph/auth-register-app-v2)
+og [samtykke og tillatelser](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-configure-app-access-web-apis).
+
+**Outlook via kalenderlenke:** Åpne Outlook på nett og velg **Innstillinger →
+Kalender → Delte kalendere → Publiser en kalender**. Velg kalender og hvor mye
+som kan vises, publiser og kopier **ICS-lenken**. Lim den inn under
+**Mer → Integrasjoner → Annen kalender · ICS** i Samvev, forhåndsvis og
+aktiver. Samvev leser den periodisk etter valgt intervall. Alle som har lenken
+kan lese de publiserte detaljene. Oppbevar lenken privat og opphev
+publiseringen i Outlook når den ikke lenger trengs. Arbeidskontoens
+administrator kan begrense publisering.
+[Microsofts veiledning for publisering](https://support.microsoft.com/en-us/outlook/share-your-calendar-in-outlook-on-the-web).
 
 Anonyme installasjonssider finnes på `/om`, `/personvern` og `/vilkar`. De bruker
 samme installasjonsspesifikke kontaktkonfigurasjon; en administrator med

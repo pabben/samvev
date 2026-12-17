@@ -436,7 +436,7 @@ export const nb: Record<TranslationKey, string> = {
   calendarCopyUnavailable: "Kopiering er ikke tilgjengelig i denne nettleseren. Marker adressefeltet og kopier manuelt.",
   calendarRegistrationPermissions: "Rettigheter og kontokrav",
   calendarGooglePermissions: "Les kalenderlister og hendelser. Identitetsrettigheter identifiserer kontoen. Samvev ber ikke om rett til å endre kalendere.",
-  calendarMicrosoftPermissions: "Bruk delegert Calendars.ReadBasic og offline_access. Samvev leser hendelsesoversikter og sender ikke invitasjoner eller svar.",
+  calendarMicrosoftPermissions: "Bruk delegert Calendars.Read og offline_access. Samvev leser hendelsesoversikter og sender ikke invitasjoner eller svar.",
   calendarGoogleTesting: "For en ekstern Google-app i testmodus utløper oppdateringstokens for kalendertilgang normalt etter sju dager. Legg til tillatte testbrukere. Produksjonsbruk kan kreve Google-verifisering; dette skjemaet fullfører ikke den prosessen.",
   calendarMicrosoftAccounts: "Private kontoer og jobb-/skolekontoer krever en kompatibel appregistrering. Organisasjonens regler kan kreve administratorgodkjenning.",
   calendarProviderRequirements: "Les leverandørens gjeldende krav",

@@ -435,7 +435,7 @@ export const en = {
   calendarCopyUnavailable: "Copying is unavailable in this browser. Select the address field and copy it manually.",
   calendarRegistrationPermissions: "Permissions and account requirements",
   calendarGooglePermissions: "Read calendar lists and events. Identity scopes identify the connected account. Samvev does not request permission to change calendars.",
-  calendarMicrosoftPermissions: "Use delegated Calendars.ReadBasic access and offline_access. Samvev reads event summaries; it does not send invitations or responses.",
+  calendarMicrosoftPermissions: "Use delegated Calendars.Read access and offline_access. Samvev reads event summaries; it does not send invitations or responses.",
   calendarGoogleTesting: "For an external Google app in Testing, refresh tokens for calendar access normally expire after seven days. Add permitted test users. Production use may require Google verification; saving this form does not complete that process.",
   calendarMicrosoftAccounts: "Personal and work/school accounts require a compatible app registration. Organization policies may require an administrator’s approval.",
   calendarProviderRequirements: "Read the provider’s current requirements",
