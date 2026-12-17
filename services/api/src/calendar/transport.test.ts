@@ -79,6 +79,20 @@ test('Home Assistant calendar parsing preserves provider UIDs and gives UID-less
   assert.throws(()=>normalizeHomeAssistantOrigin('http://user:secret@192.168.1.20:8123/path'),(error:any)=>error.code==='VALIDATION_FAILED');
 });
 
+test('Microsoft refresh preserves an existing ReadBasic grant and uses Calendars.Read for new grants',async()=>{
+  const requested:string[]=[];
+  globalThis.fetch=async(_input,init)=>{
+    requested.push(new URLSearchParams(String(init?.body)).get('scope')!);
+    return json({access_token:'synthetic-access',expires_in:3600});
+  };
+  const transport=new DefaultCalendarTransport();
+  const previous=await transport.refresh('microsoft','synthetic-refresh',undefined,'web',['Calendars.ReadBasic']);
+  const current=await transport.refresh('microsoft','synthetic-refresh',undefined,'web',['Calendars.Read']);
+  assert.deepEqual(requested,['openid email offline_access Calendars.ReadBasic','openid email offline_access Calendars.Read']);
+  assert.ok(previous.scopes.includes('Calendars.ReadBasic'));
+  assert.ok(current.scopes.includes('Calendars.Read'));
+});
+
 test('Microsoft transport keeps stable single identities and rejects untrusted next links',async()=>{
   globalThis.fetch=async(input)=>{const url=String(input);if(url.includes('/calendarView'))return json({value:[{id:'event-id',subject:'Moved event',start:{dateTime:'2026-10-25T09:00:00.0000000'},end:{dateTime:'2026-10-25T10:00:00.0000000'},isAllDay:false,isCancelled:false,responseStatus:{response:'declined'}}]});return json({value:[]});};
   const transport=new DefaultCalendarTransport();const page=await transport.listEvents('microsoft','access','calendar-id',{from:'2026-10-01T00:00:00Z',to:'2027-04-01T00:00:00Z'});assert.equal(page.items[0]!.uid,'event-id');assert.equal(page.items[0]!.instanceId,'single');assert.equal((page.items[0] as CalendarEvent).status,'declined');
