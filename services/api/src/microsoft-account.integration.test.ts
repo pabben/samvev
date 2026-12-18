@@ -230,6 +230,7 @@ async function consent(access?: 'write', deny = false) {
   const url = new URL(started.json().authorizationUrl), state = encodeURIComponent(url.searchParams.get('state')!);
   const callback = await app.inject({ method: 'GET', url: `/api/v1/calendar/oauth/microsoft/callback?state=${state}&${deny ? 'error=access_denied' : 'code=synthetic-code'}` });
   const scope = url.searchParams.get('scope')!.split(' ');
+  if (deny) assert.equal(callback.headers.location, `${origin}/integrations?calendar=consent_denied&provider=microsoft`);
   if (deny) return { scope, completed: undefined };
   return { scope, completed: await call(adult, 'POST', `${connections()}/oauth/microsoft/complete`, { completionToken: decodeURIComponent(String(callback.headers.location).split('#calendar-oauth=')[1]!) }) };
 }

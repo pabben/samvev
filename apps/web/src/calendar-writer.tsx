@@ -112,7 +112,7 @@ export function CalendarWriteAccess({ connection, source, path, onConsent, onCha
     <p className="field-hint">{t('calendarWriteBody')}</p>
     {!source.enabled ? <p className="field-hint">{t('calendar_write_source_inactive')}</p>
       : !access.calendarEditable ? <p className="field-hint">{t('calendar_write_source_read_only')}</p>
-      : !access.consented ? <><p>{t('calendarWriteConsentBody')}</p><button className="button" type="button" disabled={busy || connection.state === 'awaiting_consent'} onClick={() => void run(onConsent)}>{t('calendarWriteConsentAction')}</button></>
+      : !access.consented ? <><p>{t('calendarWriteConsentBody')}</p><p className="field-hint">{t('microsoftOrganizationHint')}</p><button className="button" type="button" disabled={busy || connection.state === 'awaiting_consent'} onClick={() => void run(onConsent)}>{t('calendarWriteConsentAction')}</button></>
       : <><Check label={t('calendarWriteEnable')} checked={access.enabled} onChange={enabled => update(enabled, enabled && access.allowMembers)} />
         {access.enabled && <><Check label={t('calendarWriteMembers')} checked={access.allowMembers} onChange={allowMembers => update(true, allowMembers)} /><p className="field-hint">{t('calendarWriteMembersHint')}</p></>}</>}
     <ErrorNotice error={error} />

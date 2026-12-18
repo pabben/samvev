@@ -41,6 +41,10 @@ En ny person kan velge **Aktiver og koble til Microsoft** når invitasjonen godt
 
 Innlogging krever klienthemmelighet og returadressen for innlogging, se oppsettet nedenfor. Se [ADR 0027](decisions/0027-microsoft-sign-in-and-opt-in-calendar-writing.md) for sikkerhetsvalgene.
 
+### Jobb- og skolekontoer
+
+En annen organisasjon kan kreve at administratoren der godkjenner Samvev, særlig fordi utgiveren ikke er verifisert hos Microsoft. Samvev forklarer dette før du går videre og hvis du kommer tilbake uten å godkjenne. Private Microsoft-kontoer trenger ikke administratorgodkjenning. Se [Microsofts forklaring](https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview).
+
 ## Synkvindu
 
 Nye kilder foreslår et vindu på siste 28 og neste 364 dager. Forhåndsvisning og synk bruker samme valgte vindu; eldre lagrede valg beholdes. Bare en komplett henting kan erstatte kalenderinnhold. Ved nettverks-/sidefeil beholdes siste gyldige innhold. Gjentatt synk gir ikke nye kopier. En avlyst og senere gjenopprettet forekomst får en ny intern incarnation, mens den gamle withdrawal-tombstonen beholdes. Ulike kilder slås ikke sammen bare fordi titlene ligner.

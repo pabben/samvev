@@ -60,6 +60,7 @@ export function MicrosoftAccountSettings({ zone, outcome }: { zone: string; outc
         : <button className="button" type="button" onClick={() => setConfirmUnlink(true)}>{t('microsoftUnlink')}</button>}
     </> : <>
       <p className="field-hint">{t('microsoftLinkBody')}</p>
+      <p className="field-hint">{t('microsoftOrganizationHint')}</p>
       {connecting ? <form className="form-stack" onSubmit={event => { event.preventDefault(); const password = String(new FormData(event.currentTarget).get('currentPassword') ?? ''); void run(() => startMicrosoftLink(password)); }}>
         <Field label={t('currentPassword')} hint={t('microsoftLinkPasswordHint')}><input name="currentPassword" type="password" autoComplete="current-password" required maxLength={128} autoFocus /></Field>
         <Submit busy={busy} label={t('microsoftContinue')} />
