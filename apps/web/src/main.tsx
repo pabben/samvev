@@ -1,7 +1,7 @@
 import { en } from "./locales/en";
 import { nb } from "./locales/nb";
 import { createRoot } from "react-dom/client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, setCsrf } from "./api";
 import type { Me } from "./types";
 import {
@@ -21,6 +21,8 @@ import {
 } from "./ui";
 import { MemberApp } from "./member";
 import { DisplayApp } from "./display";
+import { completeMicrosoftReturn, MicrosoftSignIn, startMicrosoftLink, useMicrosoftAvailable, type MicrosoftOutcome } from "./microsoft-account";
+import { readMicrosoftReturn } from "./microsoft-return";
 import { Workbench } from "./workbench";
 import { PublicInformation } from "./public-information";
 import { PASSWORD_MAX_LENGTH, validateNewPasswordInput } from "./password-policy";
@@ -77,8 +79,29 @@ function App() {
       setLoading(false);
     }
   }, [hadStoredPreferences, setPrefs]);
+  const [microsoft, setMicrosoft] = useState<MicrosoftOutcome>();
+  const started = useRef(false);
   useEffect(() => {
-    void refresh();
+    if (started.current) return;
+    started.current = true;
+    const returned = readMicrosoftReturn(location.href);
+    if (!returned) return void refresh();
+    history.replaceState(null, "", "/");
+    // The session and its CSRF value must be loaded before a link can be completed.
+    void refresh()
+      .then(() => {
+        setLoading(true);
+        return completeMicrosoftReturn(returned);
+      })
+      .then((outcome) => {
+        setMicrosoft(outcome);
+        return refresh();
+      });
+  }, [refresh]);
+  // A result from Microsoft belongs to the page it returned to, not to the next session.
+  const changeSession = useCallback(async () => {
+    setMicrosoft(undefined);
+    await refresh();
   }, [refresh]);
   const preferences = async (next: Preferences) => {
     if (me) {
@@ -113,7 +136,8 @@ function App() {
           demo={status?.demo ?? false}
           prefs={prefs}
           onPreferences={preferences}
-          onSessionChange={refresh}
+          onSessionChange={changeSession}
+          microsoft={microsoft}
         />
       ) : (
         <div className="public-page">
@@ -124,7 +148,8 @@ function App() {
           {status?.claimed ? (
             <SignIn
               allowSyntheticAdminAlias={allowsSyntheticAdminAlias(status)}
-              onSuccess={refresh}
+              microsoft={microsoft}
+              onSuccess={changeSession}
             />
           ) : claim ? (
             <Claim
@@ -150,6 +175,7 @@ function AcceptInvitation({ onSuccess }: { onSuccess: () => Promise<void> }) {
   const { t } = useI18n();
   const { busy, error, run } = useAction();
   const token = new URLSearchParams(location.hash.slice(1)).get("token");
+  const microsoftAvailable = useMicrosoftAvailable();
   return (
     <main className="auth-wrap" id="main">
       <div className="auth-symbol"><Icon name="lock" size={38} /></div>
@@ -158,10 +184,16 @@ function AcceptInvitation({ onSuccess }: { onSuccess: () => Promise<void> }) {
       {!token ? <p role="alert" className="notice error">{t("invitationMissing")}</p> : (
         <form className="form-stack" onSubmit={(event) => {
           event.preventDefault();
-          const data = new FormData(event.currentTarget);
+          const password = String(new FormData(event.currentTarget).get("password") ?? "");
+          const connectMicrosoft = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "microsoft";
           void run(async () => {
-            await api("/auth/invitations/accept", "POST", { token, password: data.get("password") });
+            const accepted = await api<{ csrfToken?: string }>("/auth/invitations/accept", "POST", { token, password });
             history.replaceState({}, "", "/");
+            if (connectMicrosoft && accepted.csrfToken) {
+              setCsrf(accepted.csrfToken);
+              // The account is active now. If Microsoft cannot open, it can be connected later in settings.
+              try { return await startMicrosoftLink(password); } catch { /* continue signed in */ }
+            }
             await onSuccess();
           });
         }}>
@@ -170,6 +202,7 @@ function AcceptInvitation({ onSuccess }: { onSuccess: () => Promise<void> }) {
           </Field>
           <ErrorNotice error={error} />
           <Submit busy={busy} label={t("activateAccount")} />
+          {microsoftAvailable && <><button className="button" type="submit" name="next" value="microsoft" disabled={busy}>{t("microsoftActivateAndLink")}</button><p className="field-hint">{t("microsoftInvitationHint")}</p></>}
         </form>
       )}
     </main>
@@ -368,9 +401,11 @@ function Claim({
 }
 function SignIn({
   allowSyntheticAdminAlias,
+  microsoft,
   onSuccess,
 }: {
   allowSyntheticAdminAlias: boolean;
+  microsoft?: MicrosoftOutcome;
   onSuccess: () => Promise<void>;
 }) {
   const { t } = useI18n();
@@ -428,6 +463,7 @@ function SignIn({
         )}
         <Submit busy={busy} label={t("signIn")} />
       </form>
+      <MicrosoftSignIn outcome={microsoft} />
       <nav className="public-resource-links" aria-label={t("publicHelp")}>
         <a href="/om">{t("publicNavAbout")}</a>
         <a href="/personvern">{t("publicNavPrivacy")}</a>

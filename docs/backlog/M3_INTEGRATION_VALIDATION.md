@@ -16,3 +16,16 @@ Before claiming a supported Home Assistant/OpenAI integration:
 The locally tested boundary is HTTP → PostgreSQL → authorized SSE projection →
 browser. Real Calendar, Spond, school, weather and Nest fetching and actual AI Task
 execution are intentionally unvalidated and inactive.
+
+# M3-MS-001 — validate Microsoft sign-in and calendar writing with real accounts
+
+Status: open. All automated evidence uses synthetic identities and events. The owner
+tests with a real app registration; never paste secrets or calendar content here.
+
+- Sign in with a personal and an organization account through tenant `common`.
+- Confirm whether the organization requires admin approval for `Calendars.Read` and `Calendars.ReadWrite`.
+- Confirm that Graph rejects a stale `If-Match` on event update and delete. Microsoft documents `@odata.etag` and `transactionId` for events, but not this header on these two calls. Samvev also compares versions before writing.
+- Confirm that an all-day event created with UTC midnight stays on the same date in Outlook.
+- Change one occurrence of a series and confirm that the rest is unchanged.
+- Cancel the write consent and confirm that reading continues.
+- Complete sign-in from the installed iPhone app, where Microsoft may open outside the app.

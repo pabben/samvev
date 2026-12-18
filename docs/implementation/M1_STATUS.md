@@ -1,3 +1,7 @@
+## Microsoft sign-in and calendar writing — 2026-12-18
+
+Existing accounts can link a Microsoft identity for sign-in. Connection owners can allow event changes for one Microsoft calendar at a time. Migration 077 is additive. See [setup](../CALENDAR_CONNECTIONS.md), [ADR 0027](../decisions/0027-microsoft-sign-in-and-opt-in-calendar-writing.md) and the open [live validation](../backlog/M3_INTEGRATION_VALIDATION.md).
+
 ## Home Assistant calendar registry candidate — 2026-12-16
 
 Calendar sync reuses one bounded registry response per run and preserves successful sources when another calendar fails. See [registry limits and rollback](../HOME_ASSISTANT.md#når-kalenderregisteret-er-stort).

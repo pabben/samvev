@@ -5,7 +5,7 @@ export type RegisteredCalendarProvider='google'|'microsoft'|'home_assistant';
 export type CalendarProvider=RegisteredCalendarProvider|'ics';
 export interface CalendarProviderRegistration {
  state:'missing'|'configured'|'disabled';configured:boolean;source:'database'|'legacy_environment'|'none';revision:number;
- redirectUri:string;clientIdHint:string|null;scopes:string[];tenant?:string|null;origin?:string|null;
+ redirectUri:string;loginRedirectUri?:string;clientIdHint:string|null;scopes:string[];tenant?:string|null;origin?:string|null;
 }
 export const calendarProviderKey=(provider:CalendarProvider):TranslationKey=>provider==='google'?'calendarGoogle':provider==='microsoft'?'calendarMicrosoft':provider==='home_assistant'?'calendarHomeAssistant':'calendarIcs';
 export const registrationStateKey=(state:string):TranslationKey=>state==='configured'?'calendarAppConfigured':state==='disabled'?'calendarAppDisabled':'calendarMissingRegistration';

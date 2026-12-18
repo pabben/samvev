@@ -460,6 +460,25 @@ export const homeAssistantControlDispatchSchema=z.object({
 });
 export const calendarConnectionRevisionSchema=z.object({expectedRevision:z.number().int().positive()}).strict();
 export const calendarSyncScheduleSchema=z.object({expectedRevision:z.number().int().positive(),syncIntervalMinutes:z.union([z.literal(5),z.literal(15),z.literal(30)])}).strict();
+export const calendarOAuthStartSchema=z.object({access:z.enum(['read','write']).optional()}).strict();
+export const calendarWriteAccessSchema=z.object({expectedRevision:z.number().int().positive(),enabled:z.boolean(),allowMembers:z.boolean().default(false)}).strict();
+const calendarEventLocation=z.string().trim().max(500).nullable().default(null).transform((value)=>value||null);
+const calendarCivilDate=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value)=>{const date=new Date(`${value}T00:00:00Z`);return !Number.isNaN(date.getTime())&&date.toISOString().startsWith(value);});
+const calendarInstant=z.string().datetime({offset:true}).transform((value)=>new Date(value).toISOString());
+/** All-day events use civil dates with an exclusive end date. Timed events use instants. */
+export const calendarEventDraftSchema=z.discriminatedUnion('allDay',[
+  z.object({allDay:z.literal(true),title:z.string().trim().min(1).max(255),start:calendarCivilDate,end:calendarCivilDate,location:calendarEventLocation}).strict(),
+  z.object({allDay:z.literal(false),title:z.string().trim().min(1).max(255),start:calendarInstant,end:calendarInstant,location:calendarEventLocation}).strict()
+]).superRefine((value,ctx)=>{
+  const duration=Date.parse(value.end)-Date.parse(value.start);
+  if(!(duration>0)||duration>366*86_400_000)ctx.addIssue({code:'custom',path:['end'],message:'calendar_event_end_invalid'});
+});
+const calendarEventVersion=z.string().min(3).max(600);
+export const calendarEventCreateSchema=z.object({sourceId:uuidSchema,requestId:uuidSchema,event:calendarEventDraftSchema}).strict();
+export const calendarEventUpdateSchema=z.object({etag:calendarEventVersion,event:calendarEventDraftSchema}).strict();
+export const calendarEventDeleteSchema=z.object({etag:calendarEventVersion}).strict();
+export const microsoftLinkStartSchema=z.object({currentPassword:z.string().min(1).max(128)}).strict();
+export const microsoftLoginCompleteSchema=z.object({completionToken:z.string().min(32).max(256)}).strict();
 export const calendarOAuthCompleteSchema=z.object({completionToken:z.string().min(32).max(256)}).strict();
 export const calendarDeviceCodePollSchema=z.object({deviceFlowToken:z.string().min(32).max(256)}).strict();
 export const calendarPreviewSchema=z.object({expectedSourceRevision:z.number().int().positive(),syncWindowDays:z.object({past:z.number().int().min(0).max(31),future:z.number().int().min(1).max(366)}).strict().optional()}).strict();

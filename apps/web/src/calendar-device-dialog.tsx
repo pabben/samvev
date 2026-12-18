@@ -13,8 +13,9 @@ type DeviceResult =
   | { status: 'pending'; retryAfterSeconds: number }
   | { status: 'completed' | 'declined' | 'expired' };
 
-export function CalendarDeviceDialog({ path, onClose, onComplete, onWeb }: {
+export function CalendarDeviceDialog({ path, access, onClose, onComplete, onWeb }: {
   path: string;
+  access?: 'write';
   onClose: () => void;
   onComplete: () => Promise<void>;
   onWeb?: () => Promise<void>;
@@ -36,7 +37,7 @@ export function CalendarDeviceDialog({ path, onClose, onComplete, onWeb }: {
     startRequest.current = request;
     setStatus(undefined);
     setCopied(false);
-    const next = await api<DeviceAttempt>(`${path}/start`, 'POST', {}, { signal: request.signal });
+    const next = await api<DeviceAttempt>(`${path}/start`, 'POST', access ? { access } : {}, { signal: request.signal });
     if (!request.signal.aborted) setAttempt(next);
   });
 
@@ -96,6 +97,7 @@ export function CalendarDeviceDialog({ path, onClose, onComplete, onWeb }: {
 
   return <Dialog title={t('calendarMicrosoftDeviceTitle')} onClose={onClose}>
     <div className="form-stack">
+      {access && <p>{t('calendarWriteConsentBody')}</p>}
       {attempt && <>
         <p>{t('calendarMicrosoftDeviceInstructions')} <strong>{attempt.verificationUri.replace('https://', '')}</strong></p>
         <div data-review-private="calendar-device-code">

@@ -18,7 +18,7 @@ import {
   monitorResultReviewSchema, monitorTaskCreateSchema, monitorTaskQualitySchema, monitorTaskRevisionSchema, monitorTaskSubjectsSchema, monitorTaskUpdateSchema,
   integrationConnectionCreateSchema, integrationConnectionRevisionSchema, integrationConnectionUpdateSchema,
   integrationCredentialCreateSchema, integrationCredentialRevokeSchema, integrationItemUpsertSchema, integrationItemWithdrawSchema,
-  calendarConnectionCreateSchema,calendarConnectionRevisionSchema,calendarConnectionDeleteSchema,calendarConnectionDeleteBatchSchema,calendarSyncScheduleSchema,calendarOAuthCompleteSchema,calendarDeviceCodePollSchema,calendarPreviewSchema,calendarSourceUpdateSchema,calendarProviderConfigurationSchema,calendarSourceRefreshSchema,calendarIcsUrlUpdateSchema,
+  calendarConnectionCreateSchema,calendarConnectionRevisionSchema,calendarConnectionDeleteSchema,calendarConnectionDeleteBatchSchema,calendarSyncScheduleSchema,calendarOAuthStartSchema,calendarWriteAccessSchema,calendarEventCreateSchema,calendarEventUpdateSchema,calendarEventDeleteSchema,microsoftLinkStartSchema,microsoftLoginCompleteSchema,uuidSchema,calendarOAuthCompleteSchema,calendarDeviceCodePollSchema,calendarPreviewSchema,calendarSourceUpdateSchema,calendarProviderConfigurationSchema,calendarSourceRefreshSchema,calendarIcsUrlUpdateSchema,
   temperatureSensorDiscoverySchema,temperatureSensorSelectSchema,temperatureSensorUpdateSchema,temperatureSensorRevisionSchema,
   homeAssistantControlDiscoverySchema,homeAssistantControlSelectSchema,homeAssistantControlGrantSchema,homeAssistantControlRevisionSchema,homeAssistantControlDispatchSchema,
   groceryCreateSchema,groceryUpdateSchema,groceryDeleteSchema,dinnerOptionCreateSchema,dinnerOptionUpdateSchema,dinnerAssignmentSchema,displayBoardReadGrantSchema,displayPlanGrantSchema,
@@ -52,6 +52,8 @@ import { monitorPresentationUpdateSchema, updateMonitorPresentation } from './mo
 import { liveE2eAttestation, liveE2eExecutionEvidence } from './e2e/live-e2e.ts';
 import { applyBrowserSecurityHeaders, browserSecurityHeaders, displayCookieOptions, displayDocumentSecurityHeaders, isDisplayDocumentPath } from './browser-security.ts';
 import { CalendarService,type CalendarTransport } from './calendar/service.ts';
+import { MICROSOFT_LOGIN_SECONDS,MicrosoftLoginService } from './auth/microsoft-login.ts';
+import type { MicrosoftLoginTransport } from './auth/microsoft-identity.ts';
 import { AiCredentialVault } from './ai/credential-vault.ts';
 import { HouseholdBoardService, type BoardActor, type BoardKind } from './household-board/service.ts';
 import {MediaService,mediaService,validateDisplaySetupMediaSelection,type MediaMemberActor} from './media/service.ts';
@@ -66,6 +68,8 @@ import {ASSISTANT_TOKEN_PREFIX,assistantAccessService,type AssistantPrincipal} f
 const SESSION_COOKIE = 'samvev_session';
 const DISPLAY_COOKIE = 'samvev_display';
 const CSRF_COOKIE = 'samvev_csrf';
+const MICROSOFT_LOGIN_COOKIE = 'samvev_microsoft_login';
+const MICROSOFT_LOGIN_PATH = '/api/v1/auth/microsoft';
 const SESSION_SECONDS = 12 * 60 * 60;
 const DISPLAY_SECONDS = 90 * 24 * 60 * 60;
 const assistantRouteAllowlist=new Set([
@@ -1138,7 +1142,7 @@ async function projectionFor(display: DisplayContext,options:{markDelivered?:boo
   };
 }
 
-export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFile?: string; calendarTransport?:CalendarTransport; homeAssistantControlTransport?:HomeAssistantControlTransport; photoNormalizer?:typeof normalizeProfilePhoto; mediaImageNormalizer?:typeof normalizeMediaImage; monitorFetcher?: MonitorSourceFetcher; monitorWeather?: MetWeatherClient; runtimeConfig?: RuntimeConfig; webRoot?: string; synchronousMonitorActionsForLegacyTests?:boolean; liveE2eEnabled?:boolean; logStream?:Writable } = {}): Promise<FastifyInstance> {
+export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFile?: string; calendarTransport?:CalendarTransport; microsoftLoginTransport?:MicrosoftLoginTransport; homeAssistantControlTransport?:HomeAssistantControlTransport; photoNormalizer?:typeof normalizeProfilePhoto; mediaImageNormalizer?:typeof normalizeMediaImage; monitorFetcher?: MonitorSourceFetcher; monitorWeather?: MetWeatherClient; runtimeConfig?: RuntimeConfig; webRoot?: string; synchronousMonitorActionsForLegacyTests?:boolean; liveE2eEnabled?:boolean; logStream?:Writable } = {}): Promise<FastifyInstance> {
   const runtime = options.runtimeConfig ?? loadRuntimeConfig();
   const logger=process.env.NODE_ENV==='test'&&!options.logStream?false:{
     level:'info',...(options.logStream?{stream:options.logStream}:{}),serializers:{req:safeRequestLog}
@@ -1153,6 +1157,7 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
   const monitorEngine = new MonitorEngine(options.monitorFetcher,aiAdmin,options.monitorWeather);
   const monitorExecutions = new MonitorExecutionQueue(monitors,monitorEngine,aiAdmin);
   const calendars=new CalendarService(options.calendarTransport,new AiCredentialVault(options.aiKeyFile));
+  const microsoftLogin=new MicrosoftLoginService(new AiCredentialVault(options.aiKeyFile),options.microsoftLoginTransport);
   const homeAssistantControls=new HomeAssistantControlService(calendars,options.homeAssistantControlTransport??new HomeAssistantControlClient());
   const normalizePhoto=options.photoNormalizer??normalizeProfilePhoto;
   const media=options.mediaImageNormalizer?new MediaService({normalizer:options.mediaImageNormalizer}):mediaService;
@@ -1382,6 +1387,54 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
     const session = await transaction((client) => createSession(client, account.id));
     setSessionCookies(reply,session,runtime.secureCookies);
     return { csrfToken: session.csrf };
+  });
+
+  const startMicrosoftLogin=async(reply:FastifyReply,session?:{accountId:string;sessionId:string;installationId:string})=>{
+    const started=await microsoftLogin.start(runtime.publicOrigin,session);
+    reply.setCookie(MICROSOFT_LOGIN_COOKIE,started.browserToken,cookieOptions(MICROSOFT_LOGIN_SECONDS,runtime.secureCookies,MICROSOFT_LOGIN_PATH));
+    reply.header('Cache-Control','private, no-store');
+    return{authorizationUrl:started.authorizationUrl};
+  };
+  app.get('/api/v1/auth/microsoft',async(request,reply)=>{
+    await durableRateLimit('microsoft_login_status_ip',request.ip,240,900);
+    reply.header('Cache-Control','no-store');return{available:await microsoftLogin.available()};
+  });
+  app.post('/api/v1/auth/microsoft/start',async(request,reply)=>{
+    await durableRateLimit('microsoft_login_ip',request.ip,30,900);
+    return startMicrosoftLogin(reply);
+  });
+  app.get('/api/v1/auth/microsoft/callback',async(request,reply)=>{
+    await durableRateLimit('microsoft_login_callback_ip',request.ip,60,900);
+    reply.header('Cache-Control','private, no-store');
+    const query=request.query as Record<string,unknown>,code=query.code;
+    let staged:Awaited<ReturnType<typeof microsoftLogin.stageCallback>>|undefined;
+    if(typeof query.state==='string'&&query.state.length<=512&&(code===undefined||typeof code==='string'&&code.length<=4096)){
+      try{staged=await microsoftLogin.stageCallback(query.state,code as string|undefined);}catch(error){if(!(error instanceof DomainError))throw error;}
+    }
+    if(!staged)return reply.redirect(`${runtime.publicOrigin}/?microsoft=expired`);
+    return reply.redirect('denied' in staged?`${runtime.publicOrigin}/?microsoft=denied`:`${runtime.publicOrigin}/#microsoft-login=${encodeURIComponent(staged.completionToken)}`);
+  });
+  app.post('/api/v1/auth/microsoft/complete',async(request,reply)=>{
+    await durableRateLimit('microsoft_login_complete_ip',request.ip,30,900);
+    const body=parse(microsoftLoginCompleteSchema,request.body);
+    reply.header('Cache-Control','private, no-store').clearCookie(MICROSOFT_LOGIN_COOKIE,{path:MICROSOFT_LOGIN_PATH,sameSite:'strict',secure:runtime.secureCookies});
+    const result=await microsoftLogin.complete(body.completionToken,request.cookies[MICROSOFT_LOGIN_COOKIE],()=>sessionAccount(request),(client,accountId)=>createSession(client as pg.PoolClient,accountId));
+    if(result.status==='linked')return{status:result.status};
+    setSessionCookies(reply,result.session,runtime.secureCookies);
+    return{status:result.status,csrfToken:result.session.csrf};
+  });
+  app.get('/api/v1/me/microsoft',async(request,reply)=>{
+    const session=await sessionAccount(request);reply.header('Cache-Control','private, no-store');return microsoftLogin.status(session);
+  });
+  app.post('/api/v1/me/microsoft/link',async(request,reply)=>{
+    const session=await sessionAccount(request),body=parse(microsoftLinkStartSchema,request.body);
+    await durableRateLimit('password_change',`${session.accountId}:${request.ip}`,10,900);
+    const account=(await pool.query<{password_hash:string|null}>('SELECT password_hash FROM accounts WHERE id=$1',[session.accountId])).rows[0];
+    if(!await verifyLoginPassword(body.currentPassword,account?.password_hash??undefined,Boolean(account?.password_hash)))throw new DomainError('FORBIDDEN',403,{reason:'current_password_invalid'});
+    return startMicrosoftLogin(reply,session);
+  });
+  app.delete('/api/v1/me/microsoft',async(request,reply)=>{
+    await microsoftLogin.unlink(await sessionAccount(request));return reply.status(204).send();
   });
 
   app.post('/api/v1/auth/logout', async (request, reply) => {
@@ -2331,16 +2384,39 @@ export async function buildApp(options: { aiTransport?: AiHttpTransport; aiKeyFi
     const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.manage');await operationRateLimit(request,auth,'calendar_ics_subscription_update',{account:20,household:50,ip:40,windowSeconds:3600});const body=parse(calendarIcsUrlUpdateSchema,request.body);reply.header('Cache-Control','private, no-store').header('Pragma','no-cache').header('Referrer-Policy','no-referrer');return calendars.updateIcsSubscriptionUrl(auth,params(request).connectionId!,body);
   });
   app.post('/api/v1/households/:householdId/calendar-connections/:connectionId/oauth/start',async(request)=>{
-    const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');await operationRateLimit(request,auth,'calendar_oauth_start',{account:20,household:60,ip:40,windowSeconds:3600});return calendars.startOAuth(auth,params(request).connectionId!,runtime.publicOrigin);
+    const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');await operationRateLimit(request,auth,'calendar_oauth_start',{account:20,household:60,ip:40,windowSeconds:3600});return calendars.startOAuth(auth,params(request).connectionId!,runtime.publicOrigin,parse(calendarOAuthStartSchema,request.body??{}).access);
   });
   app.post('/api/v1/households/:householdId/calendar-connections/:connectionId/oauth/device/start',async(request,reply)=>{
-    const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');await operationRateLimit(request,auth,'calendar_device_oauth_start',{account:20,household:60,ip:40,windowSeconds:3600});reply.header('Cache-Control','private, no-store').header('Pragma','no-cache').header('Referrer-Policy','no-referrer');return calendars.startMicrosoftDeviceOAuth(auth,params(request).connectionId!);
+    const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');await operationRateLimit(request,auth,'calendar_device_oauth_start',{account:20,household:60,ip:40,windowSeconds:3600});reply.header('Cache-Control','private, no-store').header('Pragma','no-cache').header('Referrer-Policy','no-referrer');return calendars.startMicrosoftDeviceOAuth(auth,params(request).connectionId!,parse(calendarOAuthStartSchema,request.body??{}).access);
   });
   app.post('/api/v1/households/:householdId/calendar-connections/:connectionId/oauth/device/poll',async(request,reply)=>{
     const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');await operationRateLimit(request,auth,'calendar_device_oauth_poll',{account:240,household:480,ip:360,windowSeconds:3600});const body=parse(calendarDeviceCodePollSchema,request.body);reply.header('Cache-Control','private, no-store').header('Pragma','no-cache').header('Referrer-Policy','no-referrer');const result=await calendars.pollMicrosoftDeviceOAuth(auth,params(request).connectionId!,body.deviceFlowToken);return result.status==='pending'?result:{...result,connection:await calendars.list(auth)};
   });
   app.patch('/api/v1/households/:householdId/calendar-connections/:connectionId/sources/:sourceId',async(request)=>{
     const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');return{connection:await calendars.updateSource(auth,params(request).connectionId!,params(request).sourceId!,parse(calendarSourceUpdateSchema,request.body))};
+  });
+  app.patch('/api/v1/households/:householdId/calendar-connections/:connectionId/sources/:sourceId/write-access',async(request)=>{
+    const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');return{connection:await calendars.updateWriteAccess(auth,parse(uuidSchema,params(request).connectionId),parse(uuidSchema,params(request).sourceId),parse(calendarWriteAccessSchema,request.body))};
+  });
+  const calendarEventActor=async(request:FastifyRequest,reply:FastifyReply,write:boolean)=>{
+    const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');reply.header('Cache-Control','private, no-store');
+    await operationRateLimit(request,auth,write?'calendar_event_write':'calendar_event_read',write?{account:60,household:120,ip:120,windowSeconds:3600}:{account:120,household:240,ip:240,windowSeconds:3600});
+    return auth;
+  };
+  app.get('/api/v1/households/:householdId/writable-calendars',async(request,reply)=>{
+    const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');reply.header('Cache-Control','private, no-store');return{calendars:await calendars.writableCalendars(auth)};
+  });
+  app.post('/api/v1/households/:householdId/calendar-events',async(request,reply)=>{
+    const auth=await calendarEventActor(request,reply,true),body=parse(calendarEventCreateSchema,request.body);return reply.status(201).send(await calendars.createEvent(auth,body.sourceId,body.requestId,body.event));
+  });
+  app.get('/api/v1/households/:householdId/calendar-events/:itemId',async(request,reply)=>{
+    const auth=await calendarEventActor(request,reply,false);return{event:await calendars.readWritableEvent(auth,parse(uuidSchema,params(request).itemId))};
+  });
+  app.patch('/api/v1/households/:householdId/calendar-events/:itemId',async(request,reply)=>{
+    const auth=await calendarEventActor(request,reply,true),body=parse(calendarEventUpdateSchema,request.body);return calendars.updateEvent(auth,parse(uuidSchema,params(request).itemId),body.etag,body.event);
+  });
+  app.delete('/api/v1/households/:householdId/calendar-events/:itemId',async(request,reply)=>{
+    const auth=await calendarEventActor(request,reply,true),body=parse(calendarEventDeleteSchema,request.body);return calendars.deleteEvent(auth,parse(uuidSchema,params(request).itemId),body.etag);
   });
   app.patch('/api/v1/households/:householdId/calendar-connections/:connectionId/sync-schedule',async(request)=>{
     const auth=await authForHousehold(request,params(request).householdId!);requireCapability(auth.capabilities,'household.view');return{connection:await calendars.updateSyncSchedule(auth,params(request).connectionId!,parse(calendarSyncScheduleSchema,request.body))};
