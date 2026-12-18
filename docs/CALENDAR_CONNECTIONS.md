@@ -1,6 +1,6 @@
 # Kalenderkoblinger i Samvev
 
-Samvev leser Google Kalender, Outlook/Microsoft 365 og HTTPS-baserte ICS-abonnementer. Den sender ikke invitasjoner eller endringer tilbake til kalenderen. Spond bruker primært Home Assistant-adapteren i den samme kalenderlivssyklusen; Google-/Outlook-broen beholdes som eksplisitt alternativ. Se [Home Assistant](HOME_ASSISTANT.md).
+Samvev leser Google Kalender, Outlook/Microsoft 365 og HTTPS-baserte ICS-abonnementer. Microsoft-kalendere kan også endres fra Samvev når eieren slår det på for den enkelte kalenderen. Google og ICS er bare lesing. Samvev sender ikke invitasjoner. Spond bruker primært Home Assistant-adapteren i den samme kalenderlivssyklusen; Google-/Outlook-broen beholdes som eksplisitt alternativ. Se [Home Assistant](HOME_ASSISTANT.md).
 
 ## Bruk i appen
 
@@ -11,6 +11,37 @@ Samvev leser Google Kalender, Outlook/Microsoft 365 og HTTPS-baserte ICS-abonnem
 3. Åpne forhåndsvisning. Dette henter kalenderdata, men publiserer ingen avtaler. Kontroller tidspunkt, heldagshendelser, kilde og personvalg.
 4. Aktiver abonnementet. Status viser siste vellykkede synk, pågående synk, feil eller behov for ny innlogging. Oppdater henter på nytt uten AI.
 5. Koble fra når tilgangen skal avsluttes. Nye hentinger stoppes og de importerte visningene trekkes tilbake; egne Samvev-beskjeder og avtaler slettes ikke. Microsofts lokale frakobling er ikke en bekreftelse på at samtykket er fjernet hos Microsoft; fjern også Samvev i kontoens apprettigheter hvis ønskelig.
+
+## Endre Outlook-avtaler fra Samvev
+
+Redigering er av til den som eier kalendertilkoblingen, slår den på.
+
+1. Åpne **Mer → Integrasjoner**, velg Outlook-kalenderen og finn **Endre avtaler fra Samvev**.
+2. Velg **Godkjenn hos Microsoft**. Samvev ber da om `Calendars.ReadWrite`. Avbryter du, fortsetter lesingen som før.
+3. Åpne kalenderen igjen og slå på **Tillat endringer i denne kalenderen**. Valget gjelder bare denne kalenderen.
+4. Slå eventuelt på **La andre voksne endre avtaler her**. Det gjelder voksne som både kan administrere husstanden og se kalenderen.
+
+Deretter viser kalenderoversikten **Ny avtale** og **Rediger avtale**. Barn og felles skjermer kan aldri endre avtaler.
+
+- Er avtalen endret et annet sted etter at du åpnet den, stopper Samvev og ber deg hente den på nytt.
+- Avtaler med deltakere må endres i Outlook, fordi Microsoft varsler deltakerne.
+- I en serie endres bare den ene dagen. Hele serien endres i Outlook.
+- Oversikten oppdateres rett etter lagring. Hvis Microsoft er nede akkurat da, skjer det ved neste synk.
+- Hvem som opprettet, endret eller slettet, logges uten tittel eller annet innhold.
+
+## Logg inn med Microsoft
+
+Innlogging med Microsoft er et tillegg til passordet og gir ikke tilgang til kalenderen.
+
+1. Logg inn med passord. Åpne **Dine innstillinger → Microsoft-konto → Koble til**.
+2. Bekreft passordet og velg kontoen hos Microsoft.
+3. Neste gang kan du velge **Logg inn med Microsoft**.
+
+En ny person kan velge **Aktiver og koble til Microsoft** når invitasjonen godtas. En Microsoft-konto som ikke er koblet til, blir avvist; Samvev oppretter aldri en konto og bruker aldri e-postadressen til å finne en. **Koble fra** samme sted stopper Microsoft-innloggingen. Passordet virker hele tiden.
+
+Innlogging krever klienthemmelighet og returadressen for innlogging, se oppsettet nedenfor. Se [ADR 0027](decisions/0027-microsoft-sign-in-and-opt-in-calendar-writing.md) for sikkerhetsvalgene.
+
+## Synkvindu
 
 Nye kilder foreslår et vindu på siste 28 og neste 364 dager. Forhåndsvisning og synk bruker samme valgte vindu; eldre lagrede valg beholdes. Bare en komplett henting kan erstatte kalenderinnhold. Ved nettverks-/sidefeil beholdes siste gyldige innhold. Gjentatt synk gir ikke nye kopier. En avlyst og senere gjenopprettet forekomst får en ny intern incarnation, mens den gamle withdrawal-tombstonen beholdes. Ulike kilder slås ikke sammen bare fordi titlene ligner.
 
@@ -113,7 +144,8 @@ skolekontoer er fortsatt underlagt organisasjonens samtykke- og tilgangsregler.
 2. Under **Authentication → Advanced settings** aktiverer du
    **Allow public client flows**.
 3. Legg til de delegerte Microsoft Graph-tillatelsene
-   `Calendars.Read`, `offline_access` og `User.Read`.
+   `Calendars.Read`, `offline_access` og `User.Read`. Legg også til
+   `Calendars.ReadWrite` hvis noen skal kunne endre avtaler.
 4. Kopier **Application (client) ID** til Samvev. Velg Outlook, åpne
    Microsoft-lenken i veiviseren og tast inn koden fra Samvev.
 
@@ -121,8 +153,9 @@ Samvev bruker også OpenID-scope-ene `openid` og `email` for å kjenne igjen
 kontoen på tvers av de to innloggingsmåtene.
 
 **Microsoft – nettleser med Entra:** Familiemedlemmer logger først inn med
-sin vanlige Samvev-konto. Microsoft-samtykket gjelder bare lesing av
-Outlook-kalender og identifisering av den tilkoblede kalenderkontoen.
+sin vanlige Samvev-konto. Det første Microsoft-samtykket gjelder bare lesing av
+Outlook-kalender og identifisering av den tilkoblede kalenderkontoen. Denne veien
+kreves også for **Logg inn med Microsoft**.
 
 1. I [Entra → App registrations](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade),
    velg **New registration**. Velg organisasjonskataloger og personlige
@@ -130,20 +163,23 @@ Outlook-kalender og identifisering av den tilkoblede kalenderkontoen.
 2. Under **Authentication → Add a platform**, velg **Web** og registrer
    `https://samvev.pabben.org/api/v1/calendar/oauth/microsoft/callback` nøyaktig,
    uten avsluttende skråstrek. For andre installasjoner kopierer du adressen som
-   Samvev viser. Nettleserflyten krever ingen offentlig klientflyt.
+   Samvev viser. Legg til `https://samvev.pabben.org/api/v1/auth/microsoft/callback`
+   på samme plattform for innlogging med Microsoft. Nettleserflyten krever ingen
+   offentlig klientflyt.
 3. Under **API permissions → Add a permission → Microsoft Graph → Delegated permissions**
-   velger du `Calendars.Read` og `offline_access`. Samvev ber også om OpenID
-   `openid` og `email` for å kjenne igjen kalenderkontoen. Bruk ingen
-   applikasjonstillatelser eller skrivetilganger. Organisasjonens samtykkeregler
+   velger du `Calendars.Read`, `offline_access`, `openid`, `email` og `profile`.
+   Legg til `Calendars.ReadWrite` hvis noen skal kunne endre avtaler. Samvev ber
+   om den først når eieren slår på redigering. Bruk ingen applikasjonstillatelser. Organisasjonens samtykkeregler
    gjelder. Eldre koblinger kan fornye sitt eksisterende `Calendars.ReadBasic`-samtykke.
 4. Under **Certificates & secrets → Client secrets → New client secret**
    oppretter du en hemmelighet. Kopier **Value** mens den vises. Åpne
    [Outlook-oppsettet i Samvev](https://samvev.pabben.org/?tab=integrations&setup=microsoft)
-   som installasjonsadministrator og velg **Alternativ: nettleser med returadresse**.
+   som installasjonsadministrator og velg
+   **Nettleser med returadresse (kreves for innlogging med Microsoft)**.
    Fyll inn **Application (client) ID**, tenant og **Klienthemmelighetens verdi**.
    Lim hemmeligheten direkte i feltet. Samvev lagrer den kryptert.
-5. Velg Outlook under Integrasjoner. Hvis enhetskode tilbys, velg
-   **Logg inn i nettleser i stedet**. Godkjenn hos Microsoft, velg kalender,
+5. Velg Outlook under Integrasjoner. Når hemmeligheten er lagret, brukes
+   nettleseren; uten hemmelighet tilbys enhetskode. Godkjenn hos Microsoft, velg kalender,
    forhåndsvis og aktiver ønsket deling.
 
 Se [Microsofts Entra-veiledning](https://learn.microsoft.com/en-us/graph/auth-register-app-v2)
@@ -183,6 +219,13 @@ Utløp ventende enhetskodeforsøk og sett enhetskodeforbindelser på pause før 
 eldre worker startes. Eldre kode kan ikke fornye offentlige klienters token.
 Behold de krypterte dataene for fremoverretting. Se migreringens SQL-notat for
 eventuell fjerning av de additive kolonnene.
+
+### Migrering og tilbakeføring av innlogging og redigering
+
+Migrering 077 legger bare til tabeller og kolonner. Redigering starter avslått for
+alle kalendere, og eksisterende tilkoblinger beholder lesetilgangen. Eldre kode
+starter på det nye skjemaet og leser fortsatt kalendere, også de med
+`Calendars.ReadWrite`, fordi samtykket beholder `Calendars.Read`.
 
 ### Én konfigurasjonskilde og trygg overgang
 

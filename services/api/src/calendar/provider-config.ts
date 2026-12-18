@@ -27,6 +27,9 @@ export function calendarCallbackUri(publicOrigin:string,provider:RegisteredCalen
   return `${origin.origin}/api/v1/calendar/oauth/${provider}/callback`;
 }
 
+/** Sign-in uses the calendar registration, with its own redirect address. */
+export function microsoftLoginCallbackUri(publicOrigin:string):string{return new URL('/api/v1/auth/microsoft/callback',calendarCallbackUri(publicOrigin,'microsoft')).toString();}
+
 export function normalizeHomeAssistantOrigin(value:string):string{
   let url:URL;try{url=new URL(value);}catch{throw new DomainError('VALIDATION_FAILED',400,{reason:'home_assistant_origin_invalid'});}
   if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.pathname!=='/'||url.search||url.hash)throw new DomainError('VALIDATION_FAILED',400,{reason:'home_assistant_origin_invalid'});
@@ -74,10 +77,11 @@ export class CalendarProviderConfigurationService{
         state:row?.status==='disabled'?'disabled':runtime?'configured':'missing',
         configured:Boolean(runtime),source:row?'database':runtime?.source??'none',revision:row?.revision??runtime?.revision??0,
         redirectUri:calendarCallbackUri(publicOrigin,provider),
+        ...(provider==='microsoft'?{loginRedirectUri:microsoftLoginCallbackUri(publicOrigin)}:{}),
         clientIdHint:runtime?nonSecretHint(runtime.clientId):null,
         ...(provider==='microsoft'?{tenant:runtime?.tenant??null,deviceCodeAvailable:Boolean(runtime&&runtime.tenant==='common'),webAvailable:Boolean(runtime?.clientSecret)}:{}),
         ...(provider==='home_assistant'?{origin:runtime?.origin??null}:{}),
-        scopes:provider==='google'?['openid','email','calendar.calendarlist.readonly','calendar.events.readonly']:provider==='microsoft'?['Calendars.Read','offline_access','User.Read']:['Home Assistant token scope (instance-defined)']
+        scopes:provider==='google'?['openid','email','calendar.calendarlist.readonly','calendar.events.readonly']:provider==='microsoft'?['Calendars.Read','Calendars.ReadWrite','offline_access','User.Read']:['Home Assistant token scope (instance-defined)']
       };
     }
     return result;

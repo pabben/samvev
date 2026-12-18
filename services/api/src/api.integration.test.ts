@@ -386,7 +386,7 @@ test('scheduler does not starve due rows behind active published rows and migrat
     '050_microsoft_device_code_oauth.sql',
     '051_plan_inbox.sql',
     '075_assistant_access.sql',
-    '076_home_assistant_registry_sync_errors.sql'
+    '076_home_assistant_registry_sync_errors.sql','077_microsoft_login_and_calendar_write.sql'
   ]);
   assert.deepEqual((await pool.query<{conname:string}>(`SELECT conname FROM pg_constraint WHERE conrelid IN ('monitor_runs'::regclass,'monitor_tool_audits'::regclass) AND conname IN ('monitor_tool_audits_outcome_error_check','monitor_tool_audits_diagnostic_bounds','monitor_runs_diagnostic_bounds') ORDER BY conname`)).rows.map((row)=>row.conname),['monitor_runs_diagnostic_bounds','monitor_tool_audits_diagnostic_bounds','monitor_tool_audits_outcome_error_check']);
 });

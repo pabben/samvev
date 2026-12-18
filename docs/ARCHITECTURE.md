@@ -122,7 +122,9 @@ Adapters translate external systems into common events and actions. Initial adap
 - optional Home Assistant
 
 Round 9 implements read-only Google/Microsoft/ICS calendar adapters and a
-Spond cloud-calendar bridge. Direct Spond APIs, calendar writes, Google Keep
+Spond cloud-calendar bridge. Microsoft calendars also support opt-in writing, see
+[ADR 0027](decisions/0027-microsoft-sign-in-and-opt-in-calendar-writing.md).
+Direct Spond APIs, other calendar writes, Google Keep
 import and other services remain future adapters, subject to actual validation.
 
 ## 3. Multi-household model

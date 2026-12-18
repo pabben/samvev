@@ -13,7 +13,7 @@ Integrations are adapters around a stable Samvev event, task, notice and action 
 | iOS push/widgets | Personal delivery and glanceable state | M3 | Native client planned |
 | Shelly Wall Display XL | Compact shared display | M3 | Hardware validation required |
 | Google Calendar | Read selected calendars | M3 R9 | Adapter implemented; app registration and real account validation required |
-| Microsoft calendars | Read selected personal/work calendars subject to tenant policy | M3 R9 | Adapter implemented; app registration and real account validation required |
+| Microsoft calendars | Read selected personal/work calendars; optional per-calendar writing; sign-in for existing accounts | M3 R9 | Adapter implemented; app registration and real account validation required |
 | ICS subscriptions | Private HTTPS calendar subscriptions | M3 R9 | Adapter implemented; actual subscription validation required |
 | Home Assistant | Optional entities, services and generated dashboard | M4 | Optional adapter |
 | Google Keep | Share-sheet import first | M4 | Continuous sync not assumed |

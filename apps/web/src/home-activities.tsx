@@ -9,6 +9,7 @@ import { CalendarFreshness } from "./calendar-freshness";
 import { calendarParticipationKey } from "./calendar-provider-config";
 import { formatCalendarEventRange, formatDate, wallInput } from "./time";
 import { Avatar, Icon, useI18n } from "./ui";
+import { useCalendarWriter } from "./calendar-writer";
 import { personColorToken } from "./person-identity";
 
 type ActivityPage = { activities: HouseholdTimelineActivity[]; nextCursor: string | null };
@@ -78,6 +79,7 @@ export function SchoolActivityCard({ activity, people, compact = false, dateLabe
 
 export function HouseholdActivityWeek({ householdId, localDate, zone, people, display = false, now = Date.now(), householdBoardsReadableDinners = true, showWeekCard = true, showNextActivity = true, onCurrentWeekDinners }: { householdId?: string; localDate: string; zone: string; people: HubPerson[]; display?: boolean; now?: number; householdBoardsReadableDinners?: boolean; showWeekCard?: boolean; showNextActivity?: boolean; onCurrentWeekDinners?: (dinners: DinnerAssignment[] | undefined, stale?: boolean) => void }) {
   const { t, locale } = useI18n();
+  const writer = useCalendarWriter();
   const adapter = useMemo(() => householdId ? memberHouseholdBoardAdapter(householdId) : null, [householdId]);
   // The current selection is a rolling household-local window from today
   // through Sunday. Future selections remain full Monday–Sunday weeks.
@@ -123,6 +125,7 @@ export function HouseholdActivityWeek({ householdId, localDate, zone, people, di
   },[display,householdId,locale,refreshTick]);
 
   useEffect(() => { const timer = setInterval(() => setRefreshTick(value => value + 1), 30_000); return () => clearInterval(timer); }, []);
+  useEffect(() => { if (writer?.version) setRefreshTick(value => value + 1); }, [writer?.version]);
   useEffect(() => {
     setSelectedWeekStart(localDate); setPersonId(""); setSourceId(""); setNextActivity(null); setShowNext(false);
     setActivities([]); setDinners([]); setCursor(null); setLoaded(false); setLoadingMore(false); setError(false);
@@ -203,6 +206,7 @@ export function HouseholdActivityWeek({ householdId, localDate, zone, people, di
   if(!showWeekCard)return null;
   return <section className={`hub-week hub-panel ${display?"hub-display-week":"hub-member-week"}`} aria-label={t("hubWeekTitle")} data-testid="home-activity-week">
     <HouseholdActivityWeekHeading from={weekStart} to={to} locale={locale} title={t(isCurrentWindow ? "hubWeekTitle" : "hubFutureWeekTitle")}><div className="hub-week-nav"><button className="hub-icon-button" type="button" aria-label={t("hubPreviousWeek")} disabled={weekStart <= localDate || loading} onClick={() => setSelectedWeekStart(value => dateOffset(value, -7))}><Icon name="back" size={16}/></button><button className="hub-icon-button" type="button" aria-label={t("hubNextWeek")} disabled={loading} onClick={() => setSelectedWeekStart(value => dateOffset(isCurrentWindow ? currentWeekStart : value, 7))}><Icon name="arrow" size={16}/></button></div></HouseholdActivityWeekHeading>
+    {!display && !!writer?.calendars.length && <button className="button hub-week-new-event" type="button" onClick={() => writer.open({})}><Icon name="plus" size={16}/>{t("calendarEventNew")}</button>}
     <label className="hub-week-person-filter">{t("hubWeekPersonFilter")}<select data-review-private="week-person-filter" value={personId} onChange={event => setPersonId(event.target.value)}><option value="">{t("hubWeekEveryone")}</option>{people.map(person => <option key={person.id} value={person.id}>{person.displayName}</option>)}</select></label>
     {!display && sources.length > 0 && <label className="hub-week-source-filter">{t("hubWeekSourceFilter")}<select data-review-private="week-source-filter" value={sourceId} onChange={event => setSourceId(event.target.value)}><option value="">{t("hubWeekEverySource")}</option>{sources.map(source => <option key={source.id} value={source.id}>{source.label}</option>)}</select></label>}
     {sourceCatalogError&&<p className="hub-week-error" role="status">{t("hubWeekLoadError")}</p>}
@@ -237,6 +241,7 @@ function groupTimelineEntries(entries: TimelineEntry[]) {
 
 function TimelineRow({ row, people, family, zone, locale, now, readOnly=false }: { row: TimelineEntry; people: HubPerson[]; family: string; zone: string; locale: string; now:number; readOnly?:boolean }) {
   const { t } = useI18n();
+  const writer=useCalendarWriter();
   const [open,setOpen]=useState(false);
   const buttonId=useId(),detailsId=useId();
   const trigger=useRef<HTMLButtonElement>(null);
@@ -266,6 +271,7 @@ function TimelineRow({ row, people, family, zone, locale, now, readOnly=false }:
         <CalendarFreshness item={row.activity} zone={zone}/>
         {row.activity.body&&<p>{row.activity.body}</p>}
         {!!row.activity.source.links?.length&&<ul>{row.activity.source.links.map((link,index)=><li key={`${link.url}:${index}`}><a href={link.url} target="_blank" rel="noreferrer">{link.label}</a></li>)}</ul>}
+        {writer?.calendars.some(calendar=>calendar.sourceId===row.activity.metadata.calendar?.sourceId)&&<button className="button hub-week-edit" type="button" onClick={()=>writer.open({itemId:row.activity.id})}>{t('calendarEventEdit')}</button>}
       </>}
     </div>}
   </div>;

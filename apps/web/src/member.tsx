@@ -4,6 +4,8 @@ import { PhotoEditor } from "./profile-photo";
 import { calendarPendingHousehold } from "./calendar-connections";
 import { Home } from "./home";
 import { HouseholdActivityWeek } from "./home-activities";
+import { CalendarWriterProvider } from "./calendar-writer";
+import { MicrosoftAccountSettings, type MicrosoftOutcome } from "./microsoft-account";
 import type { HubPerson } from "./home-types";
 import { IntegrationsPanel } from "./integrations";
 import { api } from "./api";
@@ -42,12 +44,14 @@ export function MemberApp({
   prefs,
   onPreferences,
   onSessionChange,
+  microsoft,
 }: {
   me: Me;
   demo: boolean;
   prefs: Preferences;
   onPreferences: (p: Preferences) => Promise<void>;
   onSessionChange: () => Promise<void>;
+  microsoft?: MicrosoftOutcome;
 }) {
   const { t, locale } = useI18n();
   const [household, setHousehold] = useState(()=>me.memberships.find(m=>m.household_id===calendarPendingHousehold())?.household_id??me.memberships[0]!.household_id);
@@ -83,7 +87,7 @@ export function MemberApp({
   const [step, setStep] = useState("complete");
   const [compose, setCompose] = useState<Message | null | undefined>(undefined);
   const [withdraw, setWithdraw] = useState<Message | null>(null);
-  const [settings, setSettings] = useState(false);
+  const [settings, setSettings] = useState(() => Boolean(microsoft && ("error" in microsoft || microsoft.status === "linked")));
   const { error, busy, run } = useAction();
   const refresh = useCallback(async () => {
     try {
@@ -159,6 +163,7 @@ export function MemberApp({
     requestAnimationFrame(() => document.getElementById("main")?.focus());
   };
   return (
+    <CalendarWriterProvider householdId={household} zone={member.timezone} enabled={canAccessCalendars} refreshKey={tab}>
     <div className="app-shell member-shell" data-member-tab={tab}>
       <a className="skip-link" href="#main">
         {t("skip")}
@@ -625,6 +630,7 @@ export function MemberApp({
           <p>{me.account.email}</p>
           <PreferenceEditor prefs={prefs} onSave={onPreferences} />
           <PasswordEditor />
+          <MicrosoftAccountSettings zone={member.timezone} outcome={microsoft} />
           {demo && (
             <div className="demo-info">
               <strong>{t("demoAccounts")}</strong>
@@ -648,6 +654,7 @@ export function MemberApp({
         </Dialog>
       )}
     </div>
+    </CalendarWriterProvider>
   );
 }
 
