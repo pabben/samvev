@@ -25,6 +25,8 @@ tests with a real app registration; never paste secrets or calendar content here
 - Sign in with a personal and an organization account through tenant `common`.
 - Confirm whether the organization requires admin approval for `Calendars.Read` and `Calendars.ReadWrite`.
 - With an account from another organization, confirm whether the approval message appears on Microsoft's page or returns to Samvev.
+- Confirm that calendar consent returns an ID token with `tid` and `oid` for work and personal accounts, in the browser and with a device code.
+- After an app change, confirm that sign-in still finds the same account.
 - Confirm that Graph rejects a stale `If-Match` on event update and delete. Microsoft documents `@odata.etag` and `transactionId` for events, but not this header on these two calls. Samvev also compares versions before writing.
 - Confirm that an all-day event created with UTC midnight stays on the same date in Outlook.
 - Change one occurrence of a series and confirm that the rest is unchanged.

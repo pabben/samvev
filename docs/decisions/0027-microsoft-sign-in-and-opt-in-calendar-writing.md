@@ -35,6 +35,11 @@ must be changed in Outlook, because Microsoft notifies participants. A change
 compares the event version the user saw with a fresh read, and sends `If-Match`.
 The snapshot is synced after a write. The audit log has no event content.
 
+Calendar connections use the same tenant and object id, never `sub`, because
+`sub` is different for each app. Each connection stores the client ID it was
+approved with, so replacing the Entra app marks older connections for a new
+connection. Sign-in links survive the change.
+
 ## Consequences
 
 Events can be changed outside Samvev between the fresh read and the write. If

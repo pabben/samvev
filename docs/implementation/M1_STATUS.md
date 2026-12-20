@@ -1,3 +1,7 @@
+## Microsoft app changes — 2026-12-20
+
+Calendar connections recognise Microsoft accounts by tenant and object id, and store the client ID they were approved with. Migration 078 is additive. See [replacing the app](../CALENDAR_CONNECTIONS.md#bytte-av-microsoft-app). A real app change is not tested.
+
 ## Microsoft sign-in and calendar writing — 2026-12-18
 
 Existing accounts can link a Microsoft identity for sign-in. Connection owners can allow event changes for one Microsoft calendar at a time. Migration 077 is additive. See [setup](../CALENDAR_CONNECTIONS.md), [ADR 0027](../decisions/0027-microsoft-sign-in-and-opt-in-calendar-writing.md) and the open [live validation](../backlog/M3_INTEGRATION_VALIDATION.md).

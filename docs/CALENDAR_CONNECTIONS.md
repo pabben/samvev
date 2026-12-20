@@ -153,7 +153,7 @@ skolekontoer er fortsatt underlagt organisasjonens samtykke- og tilgangsregler.
 4. Kopier **Application (client) ID** til Samvev. Velg Outlook, åpne
    Microsoft-lenken i veiviseren og tast inn koden fra Samvev.
 
-Samvev bruker også OpenID-scope-ene `openid` og `email` for å kjenne igjen
+Samvev bruker også OpenID-scope-ene `openid`, `profile` og `email` for å kjenne igjen
 kontoen på tvers av de to innloggingsmåtene.
 
 **Microsoft – nettleser med Entra:** Familiemedlemmer logger først inn med
@@ -230,6 +230,30 @@ Migrering 077 legger bare til tabeller og kolonner. Redigering starter avslått 
 alle kalendere, og eksisterende tilkoblinger beholder lesetilgangen. Eldre kode
 starter på det nye skjemaet og leser fortsatt kalendere, også de med
 `Calendars.ReadWrite`, fordi samtykket beholder `Calendars.Read`.
+
+### Bytte av Microsoft-app
+
+Appen i Entra kan byttes ut med en ny app, også i en annen tenant.
+
+1. Registrer den nye appen med de samme returadressene og tillatelsene.
+2. Lagre ny klient-ID og hemmelighet i **Kalenderoppsett**. Samvev merker da
+   Outlook-tilkoblinger som ble godkjent med en annen app, og stopper synken.
+3. Eieren av hver tilkobling velger **Erstatt Outlook-tilkobling** og godkjenner
+   den nye appen. Kalendervalg, personer, deling og redigering må velges på nytt.
+
+Innlogging med Microsoft trenger ikke ny kobling. Microsoft kan be brukeren
+godkjenne den nye appen første gang.
+
+Samvev gjenkjenner Microsoft-kontoer på tenant-ID og objekt-ID (`tid` og `oid`)
+fra ID-tokenet, både ved innlogging og i kalendertilkoblinger. `sub` brukes ikke,
+fordi den er forskjellig for hver app. Se [Microsofts forklaring](https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference).
+
+Hver tilkobling lagrer klient-ID-en den ble godkjent med. Den er ikke hemmelig.
+Settes den gamle appen tilbake før tilkoblingen er erstattet, holder det å koble
+til på nytt. Migrering 078 legger bare til dette feltet, og eldre kode ser bort
+fra det. Tilkoblinger godkjent før migreringen gjenkjennes på `sub` én siste gang
+og får den nye identiteten ved neste tilkobling. Ved tilbakeføring fortsetter
+synken, men nyere tilkoblinger kan ikke godkjennes på nytt i eldre kode.
 
 ### Én konfigurasjonskilde og trygg overgang
 
