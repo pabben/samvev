@@ -46,6 +46,21 @@ function claimedTenant(body: string): string {
   throw failed();
 }
 
+/**
+ * Tenant and object id from an ID token received directly from Microsoft's token
+ * endpoint over TLS. They are the same for every app, unlike `sub`. Sign-in does
+ * not use this: it also verifies the signature and nonce.
+ */
+export function microsoftTokenIdentity(idToken: unknown, clientId: string): { tenantId: string; objectId: string } | null {
+  if (typeof idToken !== 'string' || idToken.length > 32_000) return null;
+  try {
+    const claims = JSON.parse(Buffer.from(idToken.split('.')[1]!, 'base64url').toString('utf8')) as Record<string, unknown>;
+    const tenantId = String(claims.tid ?? '').toLowerCase(), objectId = String(claims.oid ?? '').toLowerCase();
+    if (!GUID.test(tenantId) || !GUID.test(objectId) || claims.aud !== clientId || claims.iss !== `${AUTHORITY}/${tenantId}/v2.0`) return null;
+    return { tenantId, objectId };
+  } catch { return null; }
+}
+
 async function boundedFetch(url: string, init: RequestInit): Promise<Response> {
   try {
     const response = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(15_000) });
